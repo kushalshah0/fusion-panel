@@ -3,6 +3,9 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PointerWatcher from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
+
+const POINTER_POLL_MS = 200;
 
 export class AutoHideManager {
     constructor(panelActor, blurActor, settings, animator, monitorIndex = null) {
@@ -16,7 +19,7 @@ export class AutoHideManager {
         this._hideTimer = null;
         this._barrier = null;
         this._pressureBarrier = null;
-        this._menuOpen = false;
+        this._pointerWatch = null;
 
         this._signals = [];
     }
@@ -25,10 +28,8 @@ export class AutoHideManager {
         if (!this._settings.get('auto-hide'))
             return;
 
-        // Hide after initial delay
         this._scheduleHide();
 
-        // Show/hide on panel hover
         this._signals.push({
             source: this._panelActor,
             id: this._panelActor.connect('notify::hover', () => {
@@ -36,37 +37,13 @@ export class AutoHideManager {
                     this._cancelHideTimer();
                     this._showPanel();
                 } else {
-                    // Don't hide if a menu is open inside the panel
-                    if (!this._menuOpen)
-                        this._scheduleHide();
+                    if (this._hasOpenPopup())
+                        return;
+                    this._scheduleHide();
                 }
             }),
         });
 
-        // Track open menus so we don't hide while a popup is showing
-        this._signals.push({
-            source: this._panelActor,
-            id: this._panelActor.connect('captured-event', (actor, event) => {
-                if (event.type() === Clutter.EventType.BUTTON_PRESS)
-                    this._menuOpen = true;
-                return Clutter.EVENT_PROPAGATE;
-            }),
-        });
-
-        // When the stage is clicked outside the panel, allow hide again
-        this._signals.push({
-            source: global.stage,
-            id: global.stage.connect('captured-event', (actor, event) => {
-                if (event.type() === Clutter.EventType.BUTTON_PRESS) {
-                    this._menuOpen = false;
-                    if (!this._panelActor.hover)
-                        this._scheduleHide();
-                }
-                return Clutter.EVENT_PROPAGATE;
-            }),
-        });
-
-        // Show when overview opens (always connect, check setting inside)
         this._signals.push({
             source: Main.overview,
             id: Main.overview.connect('showing', () => {
@@ -80,16 +57,14 @@ export class AutoHideManager {
         this._signals.push({
             source: Main.overview,
             id: Main.overview.connect('hiding', () => {
-                // Small delay so the window has time to map before we hide
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
-                    if (!this._panelActor.hover && !this._menuOpen)
+                    if (!this._panelActor.hover)
                         this._scheduleHide();
                     return GLib.SOURCE_REMOVE;
                 });
             }),
         });
 
-        // Fullscreen: hide immediately, restore when leaving fullscreen
         this._signals.push({
             source: global.display,
             id: global.display.connect('in-fullscreen-changed', () => {
@@ -102,54 +77,28 @@ export class AutoHideManager {
             }),
         });
 
-        // Window focus changes — basis for intellihide-style hiding
-        this._signals.push({
-            source: global.display,
-            id: global.display.connect('notify::focus-window', () => {
-                this._onWindowChanged();
-            }),
-        });
-
-        // Window geometry/stacking changes
-        this._signals.push({
-            source: global.window_manager,
-            id: global.window_manager.connect('size-changed', () => {
-                this._onWindowChanged();
-            }),
-        });
-
         this._signals.push({
             source: global.window_manager,
             id: global.window_manager.connect('map', (wm, actor) => {
                 let win = actor.meta_window;
-                // Only react to normal windows and dialogs, not transient popups
                 if (win && (win.get_window_type() === Meta.WindowType.NORMAL ||
                     win.get_window_type() === Meta.WindowType.DIALOG)) {
-                    this._cancelHideTimer();
-                    this._scheduleHide();
+                    if (!this._panelActor.hover)
+                        this._scheduleHide();
                 }
             }),
         });
 
         this._signals.push({
-            source: global.window_manager,
-            id: global.window_manager.connect('switch-workspace', () => {
-                if (!this._panelActor.hover && !this._menuOpen)
-                    this._scheduleHide();
-            }),
-        });
-
-        // React to setting changes live without needing a full reload
-        this._signals.push({
             source: null,
             id: this._settings.connect('auto-hide', () => {
                 if (this._settings.get('auto-hide')) {
                     this._scheduleHide();
-                    this._setupPressureBarrier();
+                    this._setupRevealMechanism();
                 } else {
                     this._cancelHideTimer();
                     this._showPanel();
-                    this._destroyPressureBarrier();
+                    this._destroyRevealMechanism();
                 }
             }),
         });
@@ -171,16 +120,56 @@ export class AutoHideManager {
                 source: null,
                 id: this._settings.connect(key, () => {
                     if (this._settings.get('auto-hide'))
-                        this._setupPressureBarrier();
+                        this._setupRevealMechanism();
                 }),
             });
         });
 
-        // Setup pressure barrier (hot edge to reveal panel)
-        this._setupPressureBarrier();
+        this._setupRevealMechanism();
     }
 
-    // ---- Monitor helpers ----
+    get isHidden() {
+        return this._isHidden;
+    }
+
+    disable() {
+        this._cancelHideTimer();
+        this._destroyRevealMechanism();
+
+        this._signals.forEach(({ source, id }) => {
+            try {
+                if (source)
+                    source.disconnect(id);
+                else
+                    this._settings.disconnect(id);
+            } catch (e) {
+            }
+        });
+        this._signals = [];
+
+        this._isHidden = false;
+        this._panelActor?.show();
+        this._blurActor?.show();
+
+        Main.layoutManager._updateHotCorners();
+    }
+
+    _hasOpenPopup() {
+        // Check if any popup menu is open that belongs to the panel
+        let menus = global.stage.get_children();
+        for (let child of menus) {
+            if (child.visible && child.style_class &&
+                (child.style_class.includes('popup-menu') ||
+                    child.style_class.includes('panel-menu')))
+                return true;
+        }
+
+        // Also check Main's popup manager
+        if (Main.panel?.menuManager?._activeMenu)
+            return true;
+
+        return false;
+    }
 
     _getMonitor() {
         if (this._monitorIndex !== null)
@@ -195,94 +184,60 @@ export class AutoHideManager {
         return global.display.get_monitor_in_fullscreen(idx);
     }
 
-    // ---- Intellihide: check if focused window overlaps panel ----
+    _setupRevealMechanism() {
+        this._destroyRevealMechanism();
 
-    _focusedWindowOverlapsPanel() {
-        let focusedWindow = global.display.focus_window;
-        if (!focusedWindow)
-            return false;
-
-        // Only care about windows on this monitor
-        let monitor = this._getMonitor();
-        if (!monitor)
-            return false;
-
-        if (focusedWindow.get_monitor() !== (this._monitorIndex ?? Main.layoutManager.primaryIndex))
-            return false;
-
-        // Get window frame rect
-        let rect = focusedWindow.get_frame_rect();
-        let panelRect = this._panelActor.get_transformed_extents();
-
-        // Check overlap
-        return !(rect.x + rect.width <= panelRect.get_x() ||
-            rect.x >= panelRect.get_x() + panelRect.get_width() ||
-            rect.y + rect.height <= panelRect.get_y() ||
-            rect.y >= panelRect.get_y() + panelRect.get_height());
-    }
-
-    _onWindowChanged() {
-        if (!this._settings.get('auto-hide'))
-            return;
-        if (this._panelActor.hover || this._menuOpen)
-            return;
-
-        // Overview closing — schedule hide
-        if (!Main.overview.visible)
-            this._scheduleHide();
-    }
-
-    // ---- Pressure barrier ----
-
-    _setupPressureBarrier() {
-        this._destroyPressureBarrier();
-
-        let threshold = this._settings.get('pressure-threshold');
         let monitor = this._getMonitor();
         let panelPosition = this._settings.get('panel-position');
 
         if (!monitor)
             return;
 
-        this._pressureBarrier = new Meta.PressureBarrier(
-            threshold,
-            1000,
-            Shell?.ActionMode?.NORMAL
-        );
+        if (global.display.supports_extended_barriers?.()) {
+            let threshold = this._settings.get('pressure-threshold');
 
-        this._pressureBarrier.connect('trigger', () => {
-            this._cancelHideTimer();
-            this._showPanel();
-            this._scheduleHide();
-        });
+            try {
+                this._pressureBarrier = new Meta.PressureBarrier(
+                    threshold,
+                    1000,
+                    Shell?.ActionMode?.NORMAL
+                );
 
-        let barrierY, directions;
+                this._pressureBarrier.connect('trigger', () => {
+                    this._cancelHideTimer();
+                    this._showPanel();
+                    this._scheduleHide();
+                });
 
-        if (panelPosition === 'BOTTOM') {
-            barrierY = monitor.y + monitor.height;
-            directions = Meta.BarrierDirection.NEGATIVE_Y;
-        } else {
-            barrierY = monitor.y;
-            directions = Meta.BarrierDirection.POSITIVE_Y;
+                let barrierY = panelPosition === 'BOTTOM'
+                    ? monitor.y + monitor.height
+                    : monitor.y;
+
+                let directions = panelPosition === 'BOTTOM'
+                    ? Meta.BarrierDirection.NEGATIVE_Y
+                    : Meta.BarrierDirection.POSITIVE_Y;
+
+                this._barrier = new Meta.Barrier({
+                    display: global.display,
+                    x1: monitor.x + 1,
+                    x2: monitor.x + monitor.width - 1,
+                    y1: barrierY,
+                    y2: barrierY,
+                    directions: directions,
+                });
+
+                this._pressureBarrier.addBarrier(this._barrier);
+            } catch (e) {
+                log(`[Fusion Panel] Barrier failed: ${e.message}`);
+            }
         }
 
-        try {
-            this._barrier = new Meta.Barrier({
-                display: global.display,
-                x1: monitor.x,
-                x2: monitor.x + monitor.width,
-                y1: barrierY,
-                y2: barrierY,
-                directions: directions,
-            });
-
-            this._pressureBarrier.addBarrier(this._barrier);
-        } catch (e) {
-            log(`[Fusion Panel] Barrier creation failed: ${e.message}`);
-        }
+        // Always add pointer watcher — reliable on both X11 and Wayland
+        this._pointerWatch = PointerWatcher.getPointerWatcher()
+            .addWatch(POINTER_POLL_MS, (x, y) => this._onPointerMove(x, y, monitor, panelPosition));
     }
 
-    _destroyPressureBarrier() {
+    _destroyRevealMechanism() {
         if (this._pressureBarrier) {
             if (this._barrier) {
                 this._pressureBarrier.removeBarrier(this._barrier);
@@ -292,12 +247,31 @@ export class AutoHideManager {
             this._pressureBarrier.destroy();
             this._pressureBarrier = null;
         }
+
+        if (this._pointerWatch) {
+            PointerWatcher.getPointerWatcher()._removeWatch(this._pointerWatch);
+            this._pointerWatch = null;
+        }
     }
 
-    // ---- Show / Hide ----
+    _onPointerMove(x, y, monitor, panelPosition) {
+        if (!this._isHidden || Main.overview.visible)
+            return;
+
+        let atEdge = panelPosition === 'BOTTOM'
+            ? y >= monitor.y + monitor.height - 1
+            : y <= monitor.y + 1;
+
+        let inXRange = x >= monitor.x && x <= monitor.x + monitor.width;
+
+        if (atEdge && inXRange) {
+            this._cancelHideTimer();
+            this._showPanel();
+            this._scheduleHide();
+        }
+    }
 
     _showPanel() {
-        // Already visible — nothing to do
         if (!this._isHidden && this._panelActor.visible)
             return;
 
@@ -318,7 +292,6 @@ export class AutoHideManager {
     }
 
     _hidePanel() {
-        // Already hidden — nothing to do
         if (this._isHidden)
             return;
 
@@ -329,17 +302,13 @@ export class AutoHideManager {
             this._animator.animateHide(this._panelActor, panelPosition, () => {
                 this._panelActor.hide();
             });
-            if (this._blurActor) {
-                this._blurActor.hide();  // hide immediately, don't wait for animation
-            }
         } else {
             this._panelActor.hide();
-            if (this._blurActor)
-                this._blurActor.hide();
         }
-    }
 
-    // ---- Timer ----
+        if (this._blurActor)
+            this._blurActor.hide();
+    }
 
     _scheduleHide() {
         this._cancelHideTimer();
@@ -347,7 +316,6 @@ export class AutoHideManager {
         if (!this._settings.get('auto-hide'))
             return;
 
-        // Hide immediately in fullscreen
         if (this._isMonitorFullscreen()) {
             this._hidePanel();
             return;
@@ -355,34 +323,21 @@ export class AutoHideManager {
 
         let delay = this._settings.get('auto-hide-delay');
 
-        this._hideTimer = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT,
-            delay,
-            () => {
-                this._hideTimer = null;
+        this._hideTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+            this._hideTimer = null;
 
-                // Don't hide while hovering
-                if (this._panelActor.hover)
-                    return GLib.SOURCE_REMOVE;
-
-                // Don't hide while a menu is open
-                if (this._menuOpen)
-                    return GLib.SOURCE_REMOVE;
-
-                // Don't hide if overview is visible and setting says to show
-                if (Main.overview.visible && this._settings.get('show-panel-on-overview'))
-                    return GLib.SOURCE_REMOVE;
-
-                // Hide immediately if fullscreen kicked in during the delay
-                if (this._isMonitorFullscreen()) {
-                    this._hidePanel();
-                    return GLib.SOURCE_REMOVE;
-                }
-
-                this._hidePanel();
+            if (this._panelActor.hover)
                 return GLib.SOURCE_REMOVE;
-            }
-        );
+
+            if (this._hasOpenPopup())
+                return GLib.SOURCE_REMOVE;
+
+            if (Main.overview.visible && this._settings.get('show-panel-on-overview'))
+                return GLib.SOURCE_REMOVE;
+
+            this._hidePanel();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _cancelHideTimer() {
@@ -390,36 +345,5 @@ export class AutoHideManager {
             GLib.source_remove(this._hideTimer);
             this._hideTimer = null;
         }
-    }
-
-    // ---- Public ----
-
-    get isHidden() {
-        return this._isHidden;
-    }
-
-    disable() {
-        this._cancelHideTimer();
-        this._destroyPressureBarrier();
-
-        this._signals.forEach(({ source, id }) => {
-            try {
-                if (source)
-                    source.disconnect(id);
-                else
-                    this._settings.disconnect(id);
-            } catch (e) {
-            }
-        });
-        this._signals = [];
-
-        this._menuOpen = false;
-        this._isHidden = false;
-
-        this._panelActor?.show();
-        this._blurActor?.show();
-
-        // Restore hot corners now that panel is back
-        Main.layoutManager._updateHotCorners();
     }
 }
