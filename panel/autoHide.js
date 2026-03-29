@@ -37,8 +37,6 @@ export class AutoHideManager {
                     this._cancelHideTimer();
                     this._showPanel();
                 } else {
-                    if (this._hasOpenPopup())
-                        return;
                     this._scheduleHide();
                 }
             }),
@@ -155,20 +153,8 @@ export class AutoHideManager {
     }
 
     _hasOpenPopup() {
-        // Check if any popup menu is open that belongs to the panel
-        let menus = global.stage.get_children();
-        for (let child of menus) {
-            if (child.visible && child.style_class &&
-                (child.style_class.includes('popup-menu') ||
-                    child.style_class.includes('panel-menu')))
-                return true;
-        }
-
-        // Also check Main's popup manager
-        if (Main.panel?.menuManager?._activeMenu)
-            return true;
-
-        return false;
+        let m = Main.panel.menuManager.activeMenu;
+        return m !== null && m !== undefined;
     }
 
     _getMonitor() {
@@ -329,8 +315,15 @@ export class AutoHideManager {
             if (this._panelActor.hover)
                 return GLib.SOURCE_REMOVE;
 
-            if (this._hasOpenPopup())
+            if (this._hasOpenPopup()) {
+                // Menu is open, recheck after it closes
+                this._hideTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+                    this._hideTimer = null;
+                    this._scheduleHide();
+                    return GLib.SOURCE_REMOVE;
+                });
                 return GLib.SOURCE_REMOVE;
+            }
 
             if (Main.overview.visible && this._settings.get('show-panel-on-overview'))
                 return GLib.SOURCE_REMOVE;
