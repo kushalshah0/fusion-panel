@@ -114,7 +114,7 @@ class PanelInstance {
 
         // Add panel to layout
         Main.layoutManager.addChrome(this._panel, {
-            affectsStruts: true,
+            affectsStruts: false,
             trackFullscreen: true,
         });
 
