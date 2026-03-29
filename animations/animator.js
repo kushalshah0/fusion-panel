@@ -13,7 +13,21 @@ export class Animator {
         this._settings = settings;
     }
 
-    // Animate panel showing
+    // ---- Helpers ----
+
+    // Store the actor's resting Y once, so rapid show/hide doesn't drift
+    _ensureBaseGeometry(actor) {
+        if (actor._fusionPanelBaseY === undefined)
+            actor._fusionPanelBaseY = actor.y;
+    }
+
+    // Always cancel in-flight transitions before starting a new one
+    _stopTransitions(actor) {
+        actor.remove_all_transitions();
+    }
+
+    // ---- Public API ----
+
     animateShow(actor, panelPosition, callback) {
         let type = this._settings.get('animation-type');
         let duration = this._settings.get('animation-duration');
@@ -37,7 +51,6 @@ export class Animator {
         }
     }
 
-    // Animate panel hiding
     animateHide(actor, panelPosition, callback) {
         let type = this._settings.get('animation-type');
         let duration = this._settings.get('animation-duration');
@@ -60,7 +73,6 @@ export class Animator {
         }
     }
 
-    // Bounce animation for app icon when launched
     animateBounce(actor) {
         let origY = actor.translation_y;
 
@@ -92,7 +104,6 @@ export class Animator {
         });
     }
 
-    // Pulse animation for notification badges
     animatePulse(actor) {
         actor.ease({
             scale_x: 1.3,
@@ -110,7 +121,6 @@ export class Animator {
         });
     }
 
-    // Preview popup animation
     animatePreviewShow(actor) {
         actor.opacity = 0;
         actor.scale_y = 0.8;
@@ -140,14 +150,17 @@ export class Animator {
     // ---- Private animation methods ----
 
     _slideIn(actor, position, duration, callback) {
-        actor.show();
-        let targetY = actor.y;
+        this._ensureBaseGeometry(actor);
+        this._stopTransitions(actor);
 
-        if (position === 'BOTTOM') {
-            actor.y = targetY + actor.height;
-        } else {
-            actor.y = targetY - actor.height;
-        }
+        let targetY = actor._fusionPanelBaseY;
+
+        // Position off-screen before showing
+        actor.y = position === 'BOTTOM'
+            ? targetY + actor.height
+            : targetY - actor.height;
+
+        actor.show();
 
         actor.ease({
             y: targetY,
@@ -158,13 +171,13 @@ export class Animator {
     }
 
     _slideOut(actor, position, duration, callback) {
-        let targetY;
+        this._ensureBaseGeometry(actor);
+        this._stopTransitions(actor);
 
-        if (position === 'BOTTOM') {
-            targetY = actor.y + actor.height;
-        } else {
-            targetY = actor.y - actor.height;
-        }
+        let baseY = actor._fusionPanelBaseY;
+        let targetY = position === 'BOTTOM'
+            ? baseY + actor.height
+            : baseY - actor.height;
 
         actor.ease({
             y: targetY,
@@ -172,12 +185,15 @@ export class Animator {
             mode: Clutter.AnimationMode.EASE_IN_QUAD,
             onComplete: () => {
                 actor.hide();
+                // Reset Y so next slideIn starts from the right place
+                actor.y = baseY;
                 if (callback) callback();
             },
         });
     }
 
     _fadeIn(actor, duration, callback) {
+        this._stopTransitions(actor);
         actor.opacity = 0;
         actor.show();
 
@@ -190,6 +206,8 @@ export class Animator {
     }
 
     _fadeOut(actor, duration, callback) {
+        this._stopTransitions(actor);
+
         actor.ease({
             opacity: 0,
             duration: duration,
@@ -202,6 +220,7 @@ export class Animator {
     }
 
     _scaleIn(actor, duration, callback) {
+        this._stopTransitions(actor);
         actor.scale_x = 0.8;
         actor.scale_y = 0.8;
         actor.opacity = 0;
@@ -218,6 +237,8 @@ export class Animator {
     }
 
     _scaleOut(actor, duration, callback) {
+        this._stopTransitions(actor);
+
         actor.ease({
             scale_x: 0.8,
             scale_y: 0.8,
