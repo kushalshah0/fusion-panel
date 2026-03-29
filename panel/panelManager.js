@@ -204,6 +204,7 @@ export class PanelManager {
 
         // Hide original GNOME panel
         Main.panel.hide();
+        Main.overview.dash.hide();
 
         // Create panels
         let multiMonitor = this._settings.get('multi-monitor');
@@ -339,7 +340,7 @@ export class PanelManager {
         this._animator?.destroy();
         this._animator = null;
 
-        // Restore GNOME panel
+        Main.overview.dash.show();
         Main.panel.show();
     }
 }
