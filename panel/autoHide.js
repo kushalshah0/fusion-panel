@@ -80,7 +80,12 @@ export class AutoHideManager {
         this._signals.push({
             source: Main.overview,
             id: Main.overview.connect('hiding', () => {
-                this._scheduleHide();
+                // Small delay so the window has time to map before we hide
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+                    if (!this._panelActor.hover && !this._menuOpen)
+                        this._scheduleHide();
+                    return GLib.SOURCE_REMOVE;
+                });
             }),
         });
 
@@ -115,8 +120,22 @@ export class AutoHideManager {
 
         this._signals.push({
             source: global.window_manager,
-            id: global.window_manager.connect('map', () => {
-                this._onWindowChanged();
+            id: global.window_manager.connect('map', (wm, actor) => {
+                let win = actor.meta_window;
+                // Only react to normal windows and dialogs, not transient popups
+                if (win && (win.get_window_type() === Meta.WindowType.NORMAL ||
+                    win.get_window_type() === Meta.WindowType.DIALOG)) {
+                    this._cancelHideTimer();
+                    this._scheduleHide();
+                }
+            }),
+        });
+
+        this._signals.push({
+            source: global.window_manager,
+            id: global.window_manager.connect('switch-workspace', () => {
+                if (!this._panelActor.hover && !this._menuOpen)
+                    this._scheduleHide();
             }),
         });
 
@@ -197,9 +216,9 @@ export class AutoHideManager {
 
         // Check overlap
         return !(rect.x + rect.width <= panelRect.get_x() ||
-                 rect.x >= panelRect.get_x() + panelRect.get_width() ||
-                 rect.y + rect.height <= panelRect.get_y() ||
-                 rect.y >= panelRect.get_y() + panelRect.get_height());
+            rect.x >= panelRect.get_x() + panelRect.get_width() ||
+            rect.y + rect.height <= panelRect.get_y() ||
+            rect.y >= panelRect.get_y() + panelRect.get_height());
     }
 
     _onWindowChanged() {
@@ -208,12 +227,8 @@ export class AutoHideManager {
         if (this._panelActor.hover || this._menuOpen)
             return;
 
-        // If intellihide mode: only hide when window overlaps
-        // For now: re-evaluate hide schedule
-        if (this._isHidden)
-            return;
-
-        if (this._focusedWindowOverlapsPanel())
+        // Overview closing — schedule hide
+        if (!Main.overview.visible)
             this._scheduleHide();
     }
 
@@ -315,9 +330,7 @@ export class AutoHideManager {
                 this._panelActor.hide();
             });
             if (this._blurActor) {
-                this._animator.animateHide(this._blurActor, panelPosition, () => {
-                    this._blurActor.hide();
-                });
+                this._blurActor.hide();  // hide immediately, don't wait for animation
             }
         } else {
             this._panelActor.hide();
