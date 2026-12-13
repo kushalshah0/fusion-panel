@@ -3,6 +3,7 @@ import Clutter from 'gi://Clutter';
 import Shell from 'gi://Shell';
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
+import Mtk from 'gi://Mtk';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import { AppContextMenu } from './contextMenu.js';
@@ -92,8 +93,24 @@ class AppIconButton extends St.Button {
         this.connect('scroll-event', this._onScroll.bind(this));
         this.connect('destroy', this._onDestroy.bind(this));
 
-        this._windowsChangedId = app.connect('windows-changed',
-            () => this.updateRunningState());
+        this._windowsChangedId = app.connect('windows-changed', () => {
+            this.updateRunningState();
+            this.queueIconGeometry();
+            if (app.get_windows().length > 0)
+                this._stopLaunchBounce();
+        });
+
+        // Minimize animations fly into this icon
+        this._geometryId = 0;
+        this.connect('notify::allocation', () => this.queueIconGeometry());
+
+        // Pressed icons darken, like macOS
+        this._pressEffect = new Clutter.BrightnessContrastEffect({ enabled: false });
+        this._pressEffect.set_brightness(-0.25);
+        this._icon.add_effect(this._pressEffect);
+        this.connect('notify::pressed', () => {
+            this._pressEffect.enabled = this.pressed;
+        });
     }
 
     get app() {
@@ -166,8 +183,75 @@ class AppIconButton extends St.Button {
     }
 
     _launchNew() {
+        let wasRunning = this._app.get_windows().length > 0;
         this._app.open_new_window(-1);
-        this._animator?.animateBounce(this);
+
+        if (wasRunning)
+            this._animator?.animateBounce(this._iconContainer);
+        else
+            this._startLaunchBounce();
+    }
+
+    // Keep bouncing until the app shows a window (or give up after a while)
+    _startLaunchBounce() {
+        if (this._launching || !this._animator)
+            return;
+
+        // With animations off ease() completes instantly; don't loop on that
+        if (!St.Settings.get().enable_animations)
+            return;
+
+        this._launching = true;
+        this._launchTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => {
+            this._launchTimeoutId = 0;
+            this._stopLaunchBounce();
+            return GLib.SOURCE_REMOVE;
+        });
+
+        let height = Math.round(this._iconSize * 0.45);
+        let bounce = () => {
+            if (!this._launching)
+                return;
+            this._animator.bounceOnce(this._iconContainer, height, bounce);
+        };
+        bounce();
+    }
+
+    _stopLaunchBounce() {
+        this._launching = false;
+        if (this._launchTimeoutId) {
+            GLib.source_remove(this._launchTimeoutId);
+            this._launchTimeoutId = 0;
+        }
+    }
+
+    queueIconGeometry() {
+        if (this._geometryId)
+            return;
+
+        this._geometryId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+            this._geometryId = 0;
+            this._updateIconGeometry();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _updateIconGeometry() {
+        if (!this.get_stage() || !this.mapped)
+            return;
+
+        let [x, y] = this._iconContainer.get_transformed_position();
+        let [width, height] = this._iconContainer.get_transformed_size();
+        if (!Number.isFinite(x) || width <= 0)
+            return;
+
+        let rect = new Mtk.Rectangle({
+            x: Math.round(x),
+            y: Math.round(y),
+            width: Math.round(width),
+            height: Math.round(height),
+        });
+        this._getWindows().forEach(win => win.set_icon_geometry(rect));
     }
 
     _activate() {
@@ -281,7 +365,18 @@ class AppIconButton extends St.Button {
         let focusedWindow = global.display.get_focus_window();
         let isFocused = count > 0 && focusedWindow && windows.includes(focusedWindow);
 
-        this._indicator.visible = count > 0;
+        // The dot keeps its space (so icons stay aligned) and fades in and out
+        let running = count > 0;
+        if (this._isRunning === undefined) {
+            this._indicator.opacity = running ? 255 : 0;
+        } else if (running !== this._isRunning) {
+            this._indicator.ease({
+                opacity: running ? 255 : 0,
+                duration: 300,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            });
+        }
+        this._isRunning = running;
         this._setClass('running', count > 0);
         this._setClass('focused', isFocused);
         this._setClass('multi-window', count > 1);
@@ -311,6 +406,12 @@ class AppIconButton extends St.Button {
     }
 
     _onDestroy() {
+        this._stopLaunchBounce();
+        if (this._geometryId) {
+            GLib.source_remove(this._geometryId);
+            this._geometryId = 0;
+        }
+
         if (this._windowsChangedId) {
             this._app.disconnect(this._windowsChangedId);
             this._windowsChangedId = 0;
@@ -375,6 +476,7 @@ export class Taskbar {
             this._dragDropManager = new DragDropManager(this, this._settings);
 
         this._refresh();
+        this._built = true;
 
         let appSystem = Shell.AppSystem.get_default();
         let favorites = AppFavorites.getAppFavorites();
@@ -420,7 +522,9 @@ export class Taskbar {
     _rebuild() {
         this._appButtons.forEach(btn => btn.destroy());
         this._appButtons.clear();
+        this._built = false;
         this._refresh();
+        this._built = true;
     }
 
     _refresh() {
@@ -494,13 +598,26 @@ export class Taskbar {
         return button;
     }
 
-    // Hooks for the dock / animations
-    _onButtonAdded(_button) {}
+    // New icons grow in, except during the first build
+    _onButtonAdded(button) {
+        if (this._built)
+            this._animator?.animateItemIn(button);
+    }
 
+    // Hook for the dock
     _onRefreshed() {}
 
     _removeButton(button) {
-        button.destroy();
+        button.hideTooltip();
+        if (this._animator)
+            this._animator.animateItemOut(button, () => button.destroy());
+        else
+            button.destroy();
+    }
+
+    // Window minimize targets follow the icons when the bar moves or resizes
+    updateIconGeometries() {
+        this._appButtons?.forEach(btn => btn.queueIconGeometry());
     }
 
     // Running apps in a stable, launch-based order so icons don't jump around

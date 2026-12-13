@@ -55,15 +55,32 @@ export class WorkspaceIndicator {
         }
     }
 
+    // The active dot stretches into a pill; ease the width so it slides across
     _onWorkspaceSwitched() {
         let activeIndex = global.workspace_manager.get_active_workspace_index();
 
         this._dots.forEach((dot, i) => {
-            if (i === activeIndex) {
+            let active = i === activeIndex;
+            let from = dot.width;
+
+            if (active)
                 dot.add_style_class_name('active');
-            } else {
+            else
                 dot.remove_style_class_name('active');
-            }
+
+            // Width the new style asks for
+            dot.width = -1;
+            let [, to] = dot.get_preferred_width(-1);
+            if (!dot.mapped || from === to)
+                return;
+
+            dot.width = from;
+            dot.ease({
+                width: to,
+                duration: 250,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                onStopped: () => { dot.width = -1; },
+            });
         });
     }
 

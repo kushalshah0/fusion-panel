@@ -179,6 +179,8 @@ export class Dock {
             this._zone.connect('notify::width', () => this._reposition()),
             this._zone.connect('notify::height', () => this._reposition()),
             this._zone.connect('notify::hover', () => this._onHoverChanged()),
+            this._zone.connect('notify::x', () => this._taskbar?.updateIconGeometries()),
+            this._zone.connect('notify::allocation', () => this._taskbar?.updateIconGeometries()),
         ];
         this._glassHeightId = this._glass.actor.connect('notify::height', () => this._updateStrut());
 

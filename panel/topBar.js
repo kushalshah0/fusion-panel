@@ -131,9 +131,21 @@ export class TopBar {
         this._watchTitle(window);
 
         let app = this._focusedApp();
-        this._appLabel.text = Main.overview.visible
+        let name = Main.overview.visible
             ? 'Overview'
             : app?.get_name() ?? 'Desktop';
+
+        // Quick crossfade when the focused app changes
+        if (this._appLabel.text !== name) {
+            this._appLabel.text = name;
+            this._appLabel.remove_all_transitions();
+            this._appLabel.opacity = 80;
+            this._appLabel.ease({
+                opacity: 255,
+                duration: 180,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            });
+        }
 
         let title = window?.get_title() ?? '';
         let showTitle = this._settings.get('topbar-show-window-title') &&

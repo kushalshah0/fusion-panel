@@ -1,5 +1,5 @@
 import Clutter from 'gi://Clutter';
-import GLib from 'gi://GLib';
+import St from 'gi://St';
 
 export const AnimationType = {
     NONE: 'NONE',
@@ -101,6 +101,66 @@ export class Animator {
                     },
                 });
             },
+        });
+    }
+
+    // One macOS-style launch hop: up, then back down. Calls onDone when landed.
+    bounceOnce(actor, height, onDone) {
+        actor.remove_transition('translation-y');
+        actor.ease({
+            translation_y: -height,
+            duration: 300,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () => {
+                actor.ease({
+                    translation_y: 0,
+                    duration: 300,
+                    mode: Clutter.AnimationMode.EASE_IN_QUAD,
+                    onComplete: () => onDone?.(),
+                });
+            },
+        });
+    }
+
+    // Grow a new taskbar icon in from nothing
+    animateItemIn(actor) {
+        if (!St.Settings.get().enable_animations)
+            return;
+
+        let [, natWidth] = actor.get_preferred_width(-1);
+        actor.remove_all_transitions();
+        actor.clip_to_allocation = true;
+        actor.width = 0;
+        actor.opacity = 0;
+        actor.ease({
+            width: natWidth,
+            opacity: 255,
+            duration: 260,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onStopped: () => {
+                actor.width = -1;
+                actor.clip_to_allocation = false;
+            },
+        });
+    }
+
+    // Shrink a removed taskbar icon away, then destroy it
+    animateItemOut(actor, onDone) {
+        if (!St.Settings.get().enable_animations || !actor.mapped) {
+            onDone();
+            return;
+        }
+
+        actor.remove_all_transitions();
+        actor.reactive = false;
+        actor.clip_to_allocation = true;
+        actor.width = actor.width;
+        actor.ease({
+            width: 0,
+            opacity: 0,
+            duration: 220,
+            mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onStopped: () => onDone(),
         });
     }
 

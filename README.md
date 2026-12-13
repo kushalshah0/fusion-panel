@@ -149,8 +149,11 @@ fusion-panel@kushalshah0/
 ### Animations
 
 - Smooth show/hide transitions
-- Panel visibility animations
-- Icon transitions on state change
+- Windows minimize into their dock/panel icon
+- Launch bounce that repeats until the app's window appears
+- Icons grow in and shrink out as apps open and close; running dots fade
+- Pressed icons darken; workspace pill and app name animate
+- Follows GNOME's "reduce animation" setting
 
 ## Settings
 
