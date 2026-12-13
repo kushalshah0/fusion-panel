@@ -280,5 +280,31 @@
       <summary>Bottom-right hot corner shows the desktop</summary>
     </key>
 
+    <!-- ===== Desktop panel (PANEL layout) ===== -->
+    <key name="panel-show-start-button" type="b">
+      <default>true</default>
+      <summary>Start button at the start of the panel (opens the app grid)</summary>
+    </key>
+
+    <key name="panel-taskbar-position" type="s">
+      <default>'LEFT'</default>
+      <summary>Taskbar position in the panel: LEFT or CENTER</summary>
+    </key>
+
+    <key name="panel-clock-position" type="s">
+      <default>'RIGHT'</default>
+      <summary>Clock and notifications in the panel: RIGHT or CENTER</summary>
+    </key>
+
+    <key name="panel-clock-stacked" type="b">
+      <default>true</default>
+      <summary>Show the date under the time when the panel is tall enough</summary>
+    </key>
+
+    <key name="panel-show-desktop-button" type="b">
+      <default>true</default>
+      <summary>Show desktop button at the end of the panel</summary>
+    </key>
+
   </schema>
 </schemalist>

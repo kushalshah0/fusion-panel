@@ -307,13 +307,93 @@
         iface.set_string('color-scheme', 'prefer-dark');
         await sleep(800);
 
-        await step('Switching to classic full-width panel');
+        // ---------- Desktop panel (dash-to-panel style) ----------
+        await step('Switching to the desktop panel');
+        S.set_int('panel-height', 44);
+        S.set_int('panel-margin', 0);
         S.set_string('layout-mode', 'PANEL');
-        await check('Classic panel spans the screen', await until(() => {
-            let p = pm()._panels[0]?.getPanelActor?.();
+        const desk = () => pm()._panels[0];
+        await check('Desktop panel spans the screen', await until(() => {
+            let p = desk()?.getPanelActor?.();
             return p?.mapped && Math.abs(p.width - monitor.width) < 2 && pm().docks.length === 0;
         }, 4000));
-        await shot('classic-panel');
+        await sleep(800);
+        let clock = desk()._systemIndicators?._stackedClock;
+        await check('Start button, two-line clock and show desktop button',
+            !!desk()._startButton && !!desk()._desktopButton && clock?.mapped,
+            clock?.get_children().map(l => l.text).join(' / '));
+        await shot('desktop-panel');
+
+        await step('Clicking the clock: calendar and notifications');
+        let dateMenu = Main.panel.statusArea.dateMenu;
+        await hover(dateMenu, 500);
+        await click();
+        await check('Notification centre opens above the panel', await until(() => {
+            let [, y] = dateMenu.menu.actor.get_transformed_position();
+            return dateMenu.menu.isOpen && y + dateMenu.menu.actor.height <= desk().getPanelActor().y + 2;
+        }, 2000));
+        await shot('notifications');
+        await key(Clutter.KEY_Escape);
+        await sleep(300);
+
+        await step('Show desktop button, twice');
+        let shown = () => normal().filter(w => !w.minimized).length;
+        let before2 = shown();
+        await hover(desk()._desktopButton, 500);
+        await click();
+        await check('Show desktop button hides the windows', await until(() => shown() === 0, 2000));
+        await click();
+        await check('Second click brings them back', await until(() => shown() === before2, 2000));
+        await away();
+
+        await step('Right-clicking empty panel space: switch layout');
+        let panelActor = desk().getPanelActor();
+        let [panelX, panelY] = panelActor.get_transformed_position();
+        await move(panelX + panelActor.width * 0.45, panelY + panelActor.height / 2, 500);
+        await click(Clutter.BUTTON_SECONDARY);
+        let switchItem = null;
+        await until(() => {
+            let find = a => {
+                if (a.mapped && a.label?.text === 'Switch to Dock')
+                    switchItem = a;
+                a.get_children().forEach(find);
+            };
+            find(Main.uiGroup);
+            return switchItem;
+        }, 2000);
+        await check('Layout menu opens at the pointer', !!switchItem);
+        await shot('layout-menu');
+        await hover(switchItem, 400);
+        await click();
+        await check('Switching to the dock from the menu works',
+            await until(() => pm().docks.length === 1 && dock()?._box.mapped, 4000));
+        await sleep(1000);
+        // The separator isn't clickable, so the click lands on the dock itself
+        await hover(dock()._extraSeparator, 500);
+        await click(Clutter.BUTTON_SECONDARY);
+        let toPanel = null;
+        await until(() => {
+            let find = a => {
+                if (a.mapped && a.label?.text === 'Switch to Desktop Panel')
+                    toPanel = a;
+                a.get_children().forEach(find);
+            };
+            find(Main.uiGroup);
+            return toPanel;
+        }, 2000);
+        await check('The dock offers the switch back', !!toPanel);
+        await key(Clutter.KEY_Escape);
+        await away();
+
+        await step('Centred taskbar (Windows 11 style)');
+        S.set_string('layout-mode', 'PANEL');
+        S.set_string('panel-taskbar-position', 'CENTER');
+        await until(() => desk()?._startButton?.mapped, 4000);
+        await sleep(800);
+        let [sx] = desk()._startButton.get_transformed_position();
+        await check('Start button and apps move to the middle', sx > monitor.width * 0.3);
+        await shot('centred-taskbar');
+        S.set_string('panel-taskbar-position', 'LEFT');
         S.set_string('layout-mode', 'DOCK');
         await until(() => dock()?._box.mapped, 4000);
         await sleep(800);

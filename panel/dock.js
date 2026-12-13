@@ -8,6 +8,7 @@ import { DockItem } from './dockItem.js';
 import { createTrashItem, createFolderStackItem } from './dockExtras.js';
 import { Magnifier } from './magnifier.js';
 import { AutoHideManager } from './autoHide.js';
+import { attachLayoutMenu } from './layoutMenu.js';
 import { GlassSurface } from '../blur/glass.js';
 import { trackTheme } from '../utils/theme.js';
 
@@ -89,7 +90,8 @@ class DockPlacement extends Clutter.Constraint {
  *       └── box: [Show Applications] [apps…] [| extras]
  */
 export class Dock {
-    constructor(monitorIndex, settings, animator, previewManager, badgeManager) {
+    constructor(monitorIndex, settings, animator, previewManager, badgeManager, shared = {}) {
+        this._shared = shared;
         this._monitorIndex = monitorIndex;
         this._settings = settings;
         this._animator = animator;
@@ -233,6 +235,13 @@ export class Dock {
 
         this._zone.add_constraint(new DockPlacement(monitor));
 
+        // Right-click between icons: switch layout, settings
+        this._detachMenu = attachLayoutMenu(this._zone, {
+            side: 'BOTTOM',
+            settings: this._settings,
+            openPrefs: this._shared.openPrefs,
+        });
+
         // Entrance
         this._zone.translation_y = 200;
         this._zone.ease({
@@ -333,6 +342,9 @@ export class Dock {
             GLib.source_remove(this._shrinkId);
             this._shrinkId = 0;
         }
+
+        this._detachMenu?.();
+        this._detachMenu = null;
 
         this._settings.disconnectIds(this._settingsIds);
         this._settingsIds = null;

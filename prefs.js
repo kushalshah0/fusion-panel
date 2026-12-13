@@ -25,13 +25,26 @@ const PRESETS = {
             'blur-enabled': true, 'blur-mode': 'LIVE', 'panel-bg-color': '',
         },
     },
-    classic: {
-        title: 'Classic Panel',
-        subtitle: 'Full-width bar along the bottom edge',
+    desktop: {
+        title: 'Desktop Panel',
+        subtitle: 'Full-width taskbar with start button, tray, clock and notifications (like dash-to-panel)',
         values: {
             'layout-mode': 'PANEL', 'panel-position': 'BOTTOM', 'panel-margin': 0,
             'panel-border-radius': 0, 'panel-height': 44, 'icon-size': 28,
-            'panel-bg-color': '',
+            'panel-bg-color': '', 'panel-taskbar-position': 'LEFT',
+            'panel-clock-position': 'RIGHT', 'panel-clock-stacked': true,
+            'panel-show-start-button': true, 'panel-show-desktop-button': true,
+        },
+    },
+    centered: {
+        title: 'Centred Taskbar',
+        subtitle: 'Full-width bar with the start button and apps in the middle',
+        values: {
+            'layout-mode': 'PANEL', 'panel-position': 'BOTTOM', 'panel-margin': 0,
+            'panel-border-radius': 0, 'panel-height': 48, 'icon-size': 30,
+            'panel-bg-color': '', 'panel-taskbar-position': 'CENTER',
+            'panel-clock-position': 'RIGHT', 'panel-clock-stacked': true,
+            'panel-show-start-button': true, 'panel-show-desktop-button': true,
         },
     },
 };
@@ -93,6 +106,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'theme', 'glass-opacity', 'layout-mode', 'dock-icon-size', 'dock-magnification',
             'dock-border-radius', 'dock-margin', 'panel-border-radius', 'panel-margin',
             'panel-height', 'icon-size', 'blur-enabled', 'blur-sigma', 'blur-brightness',
+            'panel-show-start-button', 'panel-taskbar-position', 'panel-clock-position',
+            'panel-clock-stacked', 'panel-show-desktop-button',
         ];
         this._interface = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
         let redraw = () => preview.queue_draw();
@@ -216,8 +231,55 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
 
         // Icons; in dock mode the middle one is magnified
         let colors = [[0.35, 0.6, 1], [1, 0.62, 0.2], [0.4, 0.8, 0.45], [0.95, 0.35, 0.4], [0.7, 0.5, 1], [0.3, 0.8, 0.85]];
-        let x = dock ? barX + pad : barX + 12;
         let baseY = dock ? barY + pad : barY + (barH - icon) / 2;
+        let x = dock ? barX + pad : barX + 12;
+        let ink = light ? [0.1, 0.1, 0.12, 0.85] : [1, 1, 1, 0.85];
+
+        if (!dock) {
+            let startButton = s.get_boolean('panel-show-start-button');
+            let rowW = count * icon + (count - 1) * gap + (startButton ? icon * 0.7 + gap : 0);
+            if (s.get_string('panel-taskbar-position') === 'CENTER')
+                x = barX + (barW - rowW) / 2;
+
+            // Start button: a small four-square logo
+            if (startButton) {
+                let q = icon * 0.3;
+                cr.setSourceRGBA(...ink);
+                for (let [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+                    cr.rectangle(x + dx * (q + 2), barY + barH / 2 - q - 1 + dy * (q + 2), q, q);
+                    cr.fill();
+                }
+                x += icon * 0.7 + gap;
+            }
+
+            // Right: tray dots, two-line clock, show desktop strip
+            let right = barX + barW;
+            if (s.get_boolean('panel-show-desktop-button')) {
+                cr.setSourceRGBA(...ink.slice(0, 3), 0.3);
+                cr.rectangle(right - 6, barY + 3, 1, barH - 6);
+                cr.fill();
+                right -= 8;
+            }
+            let clockRight = s.get_string('panel-clock-position') === 'RIGHT' ||
+                s.get_string('panel-taskbar-position') === 'CENTER';
+            let clockX = clockRight ? right - 36 : barX + (barW - 32) / 2;
+            cr.setSourceRGBA(...ink);
+            let stacked = s.get_boolean('panel-clock-stacked') && s.get_int('panel-height') >= 34;
+            if (stacked) {
+                cr.rectangle(clockX + 6, barY + barH / 2 - 6, 26, 4);
+                cr.fill();
+                cr.rectangle(clockX, barY + barH / 2 + 2, 32, 3);
+                cr.fill();
+            } else {
+                cr.rectangle(clockX, barY + barH / 2 - 2, 32, 4);
+                cr.fill();
+            }
+            let trayX = (clockRight ? clockX : right) - 12;
+            for (let i = 0; i < 3; i++) {
+                cr.arc(trayX - i * 12, barY + barH / 2, 3, 0, Math.PI * 2);
+                cr.fill();
+            }
+        }
 
         for (let i = 0; i < count; i++) {
             let size = dock ? sizes[i] : icon;
@@ -265,10 +327,10 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
 
         let layoutGroup = new Adw.PreferencesGroup({
             title: 'Layout',
-            description: 'Dock: a top bar plus a floating, magnifying dock. Panel: a single bar.',
+            description: 'Dock: a top bar plus a floating, magnifying dock. Desktop panel: one taskbar with tray, clock and notifications. Right-click an empty spot on either to switch.',
         });
         layoutGroup.add(this._comboRow(settings, 'layout-mode', 'Layout', '',
-            [['DOCK', 'Top bar + Dock'], ['PANEL', 'Single panel']]));
+            [['DOCK', 'Top bar + Dock'], ['PANEL', 'Desktop panel']]));
         page.add(layoutGroup);
 
         let dockGroup = new Adw.PreferencesGroup({ title: 'Dock' });
@@ -313,9 +375,27 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             icon_name: 'view-app-grid-symbolic',
         });
 
+        let itemsGroup = new Adw.PreferencesGroup({
+            title: 'Desktop Panel',
+            description: 'Used when the layout is Desktop panel. Right-click empty panel space to switch layouts.',
+        });
+        itemsGroup.add(this._switchRow(settings, 'panel-show-start-button', 'Start Button',
+            'Opens the app grid'));
+        itemsGroup.add(this._comboRow(settings, 'panel-taskbar-position', 'Taskbar', '',
+            [['LEFT', 'Left, after the start button'], ['CENTER', 'Centred']]));
+        itemsGroup.add(this._comboRow(settings, 'panel-clock-position', 'Clock and Notifications',
+            'A centred taskbar keeps the clock on the right',
+            [['RIGHT', 'Right, after the tray'], ['CENTER', 'Centre']]));
+        itemsGroup.add(this._switchRow(settings, 'panel-clock-stacked', 'Date Under Time',
+            'Two-line clock when the panel is at least 34 px tall'));
+        itemsGroup.add(this._switchRow(settings, 'panel-show-desktop-button', 'Show Desktop Button',
+            'Thin button at the end of the panel'));
+        itemsGroup.add(this._switchRow(settings, 'show-workspace-indicator', 'Workspace Indicator',
+            'Workspace dots next to the start button'));
+        page.add(itemsGroup);
+
         let posGroup = new Adw.PreferencesGroup({
-            title: 'Single Panel Layout',
-            description: 'Used when the layout is set to Single panel',
+            title: 'Size and Position',
         });
         posGroup.add(this._comboRow(settings, 'panel-position', 'Position', '',
             [['BOTTOM', 'Bottom'], ['TOP', 'Top']]));

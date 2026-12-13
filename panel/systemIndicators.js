@@ -1,5 +1,7 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
+import GnomeDesktop from 'gi://GnomeDesktop';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const CENTER_NAMES = ['dateMenu', 'messageIndicator', 'notifications'];
@@ -14,9 +16,10 @@ const PINNED_RIGHT = ['keyboard', 'a11y', 'quickSettings', 'aggregateMenu'];
  * DOCK layout:  everything goes in `actor`, with the clock last (macOS style).
  */
 export class SystemIndicators {
-    constructor(settings, { layout = 'PANEL' } = {}) {
+    constructor(settings, { layout = 'PANEL', clockInCenter = true, stackedClock = false } = {}) {
         this._settings = settings;
         this._layout = layout;
+        this._clockInCenter = layout === 'PANEL' && clockInCenter;
         this._movedIndicators = [];
 
         this.centerActor = new St.BoxLayout({
@@ -31,8 +34,57 @@ export class SystemIndicators {
 
         this._stealIndicators();
 
+        if (stackedClock)
+            this._stackClock();
+
         if (this._layout === 'PANEL')
             this._syncMainPanelPosition();
+    }
+
+    // Windows-style clock: time over date, inside GNOME's own clock button so
+    // it still opens the calendar and notifications
+    _stackClock() {
+        let dateMenu = Main.panel.statusArea.dateMenu;
+        let display = dateMenu?._clockDisplay;
+        let parent = display?.get_parent();
+        if (!parent)
+            return;
+
+        this._clockDisplay = display;
+        this._stackedClock = new St.BoxLayout({
+            vertical: true,
+            style_class: 'fusion-stacked-clock',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        let time = new St.Label({ style_class: 'fusion-stacked-clock-time', x_align: Clutter.ActorAlign.END });
+        let date = new St.Label({ style_class: 'fusion-stacked-clock-date', x_align: Clutter.ActorAlign.END });
+        this._stackedClock.add_child(time);
+        this._stackedClock.add_child(date);
+        parent.insert_child_above(this._stackedClock, display);
+        display.hide();
+
+        // Follows the user's 12/24-hour setting
+        this._wallClock = new GnomeDesktop.WallClock({ time_only: true });
+        let update = () => {
+            time.text = this._wallClock.clock;
+            date.text = GLib.DateTime.new_now_local().format('%x');
+        };
+        this._wallClockId = this._wallClock.connect('notify::clock', update);
+        update();
+    }
+
+    _unstackClock() {
+        if (this._wallClockId) {
+            this._wallClock.disconnect(this._wallClockId);
+            this._wallClockId = 0;
+        }
+        this._wallClock?.run_dispose();
+        this._wallClock = null;
+
+        this._stackedClock?.destroy();
+        this._stackedClock = null;
+        this._clockDisplay?.show();
+        this._clockDisplay = null;
     }
 
     _stealIndicators() {
@@ -57,7 +109,7 @@ export class SystemIndicators {
             targetActor.add_child(container);
         };
 
-        let centerTarget = this._layout === 'DOCK' ? null : this.centerActor;
+        let centerTarget = this._clockInCenter ? this.centerActor : null;
 
         if (centerTarget) {
             for (let name of allKeys) {
@@ -79,7 +131,7 @@ export class SystemIndicators {
                 moveIndicator(name, this.actor);
         }
 
-        // In the top bar the clock sits after everything else
+        // Top bar and desktop panel: the clock sits after everything else
         if (!centerTarget) {
             for (let name of CENTER_NAMES) {
                 if (statusArea[name])
@@ -106,6 +158,8 @@ export class SystemIndicators {
     }
 
     destroy() {
+        this._unstackClock();
+
         this._movedIndicators.forEach(({ indicator, originalParent, originalIndex }) => {
             let container = indicator.container;
             container.get_parent()?.remove_child(container);

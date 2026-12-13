@@ -7,6 +7,7 @@ import { SystemIndicators } from './systemIndicators.js';
 import { WorkspaceIndicator } from './workspaceIndicator.js';
 import { AppContextMenu } from './contextMenu.js';
 import { MediaIndicator } from './mediaIndicator.js';
+import { attachLayoutMenu } from './layoutMenu.js';
 import { GlassSurface } from '../blur/glass.js';
 import { trackTheme } from '../utils/theme.js';
 
@@ -15,8 +16,9 @@ import { trackTheme } from '../utils/theme.js';
  *   [logo] [App Name] [window title] ............ [workspaces] [status] [clock]
  */
 export class TopBar {
-    constructor(settings) {
+    constructor(settings, shared = {}) {
         this._settings = settings;
+        this._shared = shared;
         this._monitorIndex = Main.layoutManager.primaryIndex;
         this._focusWindow = null;
         this._titleId = 0;
@@ -112,6 +114,12 @@ export class TopBar {
         });
         this._glass.trackActor(this.actor);
 
+        this._detachMenu = attachLayoutMenu(this.actor, {
+            side: 'TOP',
+            settings: this._settings,
+            openPrefs: this._shared.openPrefs,
+        });
+
         // === Focus tracking ===
         let tracker = Shell.WindowTracker.get_default();
         this._signals = [
@@ -185,6 +193,9 @@ export class TopBar {
     }
 
     disable() {
+        this._detachMenu?.();
+        this._detachMenu = null;
+
         this._signals?.forEach(([source, id]) => {
             try { source.disconnect(id); } catch (e) {}
         });

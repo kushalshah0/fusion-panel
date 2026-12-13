@@ -89,6 +89,13 @@ fusion-panel@kushalshah0/
 
 ## Features
 
+### Two Layouts, Switchable
+
+- **Dock**: macOS-style top bar (app menu, now playing, status, clock) and a floating, magnifying glass dock with stacks and Trash
+- **Desktop panel**: Windows / dash-to-panel style taskbar: start button, apps (left or centred), tray and status icons, a two-line clock that opens the calendar and notifications, and a show desktop button at the end
+- Right-click an empty spot on the panel, dock or top bar to switch layouts, toggle auto-hide or open the settings
+- Presets in the settings: macOS Dock, Floating Panel, Desktop Panel, Centred Taskbar
+
 ### Multi-Monitor Support
 
 - Panels on all connected monitors
@@ -160,7 +167,12 @@ and export/import/reset of all settings.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `layout-mode` | string | "DOCK" | DOCK (top bar + dock) or PANEL (single bar) |
+| `layout-mode` | string | "DOCK" | DOCK (top bar + dock) or PANEL (desktop panel) |
+| `panel-show-start-button` | boolean | true | Start button (opens the app grid) |
+| `panel-taskbar-position` | string | "LEFT" | Desktop panel taskbar: LEFT or CENTER |
+| `panel-clock-position` | string | "RIGHT" | Clock and notifications: RIGHT or CENTER |
+| `panel-clock-stacked` | boolean | true | Date under the time (panels 34 px and taller) |
+| `panel-show-desktop-button` | boolean | true | Show desktop button at the end of the panel |
 | `dock-icon-size` | int | 48 | Dock icon size |
 | `dock-magnification` | double | 1.6 | Magnification under the pointer (1.0 = off) |
 | `dock-margin` | int | 8 | Gap between dock and screen edge |
@@ -259,7 +271,7 @@ Enable debugging in extension.js by adding more log statements.
 ### Testing
 
 `tests/visual-test.sh` runs a headless GNOME Shell and plays through every
-feature with a virtual pointer and keyboard (34 checks), with a live viewer
+feature with a virtual pointer and keyboard (42 checks), with a live viewer
 window. Settings stay in memory, so your desktop and dconf are untouched.
 Screenshots and a video of the run end up in `/tmp/fusion-visual`.
 

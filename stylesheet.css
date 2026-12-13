@@ -618,3 +618,81 @@
 .fusion-theme-light .fusion-media-control:hover {
     background-color: rgba(0, 0, 0, 0.08);
 }
+
+/* ===== DESKTOP PANEL (dash-to-panel style) ===== */
+/* Show desktop strip touches the screen edge */
+.fusion-panel-right {
+    padding-right: 0;
+}
+
+.fusion-panel-right .fusion-system-indicators {
+    margin-right: 4px;
+}
+
+.fusion-panel-start {
+    border-radius: 10px;
+    padding: 0 10px;
+    margin: 4px 2px 4px 0;
+    color: #ffffff;
+    transition-duration: 150ms;
+}
+
+.fusion-panel-start:hover,
+.fusion-panel-start:focus {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.fusion-panel-start:active {
+    background-color: rgba(255, 255, 255, 0.20);
+}
+
+.fusion-panel-start-icon {
+    icon-size: 20px;
+}
+
+.fusion-theme-light .fusion-panel-start {
+    color: #1d1d1f;
+}
+
+.fusion-theme-light .fusion-panel-start:hover,
+.fusion-theme-light .fusion-panel-start:focus {
+    background-color: rgba(0, 0, 0, 0.07);
+}
+
+.fusion-theme-light .fusion-panel-start:active {
+    background-color: rgba(0, 0, 0, 0.12);
+}
+
+.fusion-panel-show-desktop {
+    width: 7px;
+    border-left: 1px solid rgba(255, 255, 255, 0.16);
+    transition-duration: 150ms;
+}
+
+.fusion-panel-show-desktop:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.fusion-theme-light .fusion-panel-show-desktop {
+    border-left-color: rgba(0, 0, 0, 0.14);
+}
+
+.fusion-theme-light .fusion-panel-show-desktop:hover {
+    background-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Time over date, inside GNOME's clock button */
+.fusion-stacked-clock {
+    spacing: 0;
+}
+
+.fusion-stacked-clock-time {
+    font-size: 12px;
+    font-weight: bold;
+    font-feature-settings: "tnum";
+}
+
+.fusion-stacked-clock-date {
+    font-size: 11px;
+    font-feature-settings: "tnum";
+}

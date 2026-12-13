@@ -14,7 +14,8 @@ import { Dock } from './dock.js';
 import { TopBar } from './topBar.js';
 import { trackTheme } from '../utils/theme.js';
 import { AppHotkeys } from './hotkeys.js';
-import { ShowDesktopCorner } from './showDesktop.js';
+import { ShowDesktopCorner, DesktopToggle } from './showDesktop.js';
+import { attachLayoutMenu } from './layoutMenu.js';
 
 // Keys that change the structure of the panel and need a full rebuild
 const REBUILD_KEYS = [
@@ -23,11 +24,21 @@ const REBUILD_KEYS = [
     'dock-icon-size', 'dock-magnification', 'dock-margin', 'dock-show-apps-button',
     'topbar-height', 'topbar-show-media',
     'dock-show-trash', 'dock-show-downloads', 'dock-show-documents',
+    'panel-show-start-button', 'panel-taskbar-position', 'panel-clock-position',
+    'panel-clock-stacked', 'panel-show-desktop-button',
 ];
 
-// Single monitor panel instance (classic full-width bar)
+// Stacked time/date needs room for two lines
+const STACKED_CLOCK_MIN_HEIGHT = 34;
+
+/**
+ * Desktop panel for one monitor (Windows / dash-to-panel style):
+ *   [start] [workspaces] [taskbar] ...... [tray] [status] [clock] [|]
+ * The taskbar and the clock can move to the centre.
+ */
 class PanelInstance {
-    constructor(monitorIndex, settings, animator, previewManager, badgeManager) {
+    constructor(monitorIndex, settings, animator, previewManager, badgeManager, shared = {}) {
+        this._shared = shared;
         this._monitorIndex = monitorIndex;
         this._settings = settings;
         this._animator = animator;
@@ -75,8 +86,11 @@ class PanelInstance {
         trackTheme(this._panel);
         this.updateStyle();
 
-        let box = new St.BoxLayout({
+        // Overlay layout: the centre box is truly centred, whatever the
+        // widths of the left and right boxes
+        let box = new St.Widget({
             style_class: 'fusion-panel-box',
+            layout_manager: new Clutter.BinLayout(),
             x_expand: true,
             y_expand: true,
         });
@@ -84,21 +98,21 @@ class PanelInstance {
         this._leftBox = new St.BoxLayout({
             style_class: 'fusion-panel-left',
             x_align: Clutter.ActorAlign.START,
-            y_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.FILL,
             x_expand: true,
         });
 
         this._centerBox = new St.BoxLayout({
             style_class: 'fusion-panel-center',
             x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.FILL,
             x_expand: true,
         });
 
         this._rightBox = new St.BoxLayout({
             style_class: 'fusion-panel-right',
             x_align: Clutter.ActorAlign.END,
-            y_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.FILL,
             x_expand: true,
         });
 
@@ -107,13 +121,35 @@ class PanelInstance {
         box.add_child(this._rightBox);
         this._glass.setContent(box);
 
-        // === Components ===
+        let side = panelPosition === 'TOP' ? 'TOP' : 'BOTTOM';
+        let centered = this._settings.get('panel-taskbar-position') === 'CENTER';
+        let clockCentered = this._settings.get('panel-clock-position') === 'CENTER';
+
+        // === Start button ===
+        if (this._settings.get('panel-show-start-button')) {
+            this._startButton = new St.Button({
+                style_class: 'fusion-panel-start',
+                child: new St.Icon({ icon_name: 'start-here-symbolic', style_class: 'fusion-panel-start-icon' }),
+                y_align: Clutter.ActorAlign.CENTER,
+                can_focus: true,
+            });
+            this._startButton.connect('clicked', () => {
+                if (Main.overview.visible)
+                    Main.overview.hide();
+                else
+                    Main.overview.showApps();
+            });
+            // With a centred taskbar it leads the apps in the middle (Windows 11)
+            (centered ? this._centerBox : this._leftBox).add_child(this._startButton);
+        }
 
         if (this._settings.get('show-workspace-indicator')) {
             this._workspaceIndicator = new WorkspaceIndicator(this._settings);
+            this._workspaceIndicator.actor.y_align = Clutter.ActorAlign.CENTER;
             this._leftBox.add_child(this._workspaceIndicator.actor);
         }
 
+        // === Taskbar ===
         this._taskbar = new Taskbar(
             this._settings,
             this._previewManager,
@@ -121,14 +157,43 @@ class PanelInstance {
             this._animator,
             { monitorIndex: this._monitorIndex, side: panelPosition }
         );
-        this._leftBox.add_child(this._taskbar.actor);
+        this._taskbar.actor.y_align = Clutter.ActorAlign.CENTER;
+        (centered ? this._centerBox : this._leftBox).add_child(this._taskbar.actor);
 
-        // System indicators (primary monitor only)
+        // === Tray, status, clock and notifications (primary monitor) ===
         if (this._isPrimary) {
-            this._systemIndicators = new SystemIndicators(this._settings);
+            let stacked = this._settings.get('panel-clock-stacked') &&
+                panelHeight >= STACKED_CLOCK_MIN_HEIGHT;
+            this._systemIndicators = new SystemIndicators(this._settings, {
+                layout: 'PANEL',
+                // A centred taskbar takes the middle, so the clock stays right
+                clockInCenter: clockCentered && !centered,
+                stackedClock: stacked,
+            });
+            this._systemIndicators.centerActor.y_align = Clutter.ActorAlign.CENTER;
+            this._systemIndicators.actor.y_align = Clutter.ActorAlign.CENTER;
             this._centerBox.add_child(this._systemIndicators.centerActor);
             this._rightBox.add_child(this._systemIndicators.actor);
         }
+
+        // === Show desktop: thin strip at the very end, like Windows ===
+        if (this._settings.get('panel-show-desktop-button') && this._shared.desktopToggle) {
+            this._desktopButton = new St.Button({
+                style_class: 'fusion-panel-show-desktop',
+                y_expand: true,
+                y_align: Clutter.ActorAlign.FILL,
+                accessible_name: 'Show Desktop',
+            });
+            this._desktopButton.connect('clicked', () => this._shared.desktopToggle.toggle());
+            this._rightBox.add_child(this._desktopButton);
+        }
+
+        // Right-click on empty panel space: switch layout, settings
+        this._detachMenu = attachLayoutMenu(this._panel, {
+            side,
+            settings: this._settings,
+            openPrefs: this._shared.openPrefs,
+        });
 
         // Reserve screen space unless the panel auto-hides, so maximized
         // windows don't end up underneath it
@@ -172,6 +237,9 @@ class PanelInstance {
     }
 
     disable() {
+        this._detachMenu?.();
+        this._detachMenu = null;
+
         this._autoHideManager?.disable();
         this._autoHideManager = null;
 
@@ -200,8 +268,9 @@ class PanelInstance {
 // Main Panel Manager (Multi-Monitor)
 // ============================================
 export class PanelManager {
-    constructor(settings) {
+    constructor(settings, extension = null) {
         this._settings = settings;
+        this._extension = extension;
         this._panels = [];
         this._animator = null;
         this._previewManager = null;
@@ -218,6 +287,13 @@ export class PanelManager {
         Main.panel.hide();
         Main.overview.dash.hide();
 
+        // Shared by every panel, dock and the top bar
+        this._desktopToggle = new DesktopToggle();
+        this._shared = {
+            desktopToggle: this._desktopToggle,
+            openPrefs: () => this._extension?.openPreferences(),
+        };
+
         this._buildPanels();
 
         // Background actors are recreated on monitor changes too, so wait for that first
@@ -225,7 +301,7 @@ export class PanelManager {
             'monitors-changed', () => this._queueRebuild());
 
         this._hotkeys = new AppHotkeys(() => this._primaryPanel()?.appButtons ?? []);
-        this._showDesktop = new ShowDesktopCorner();
+        this._showDesktop = new ShowDesktopCorner(this._desktopToggle);
         this._syncExtras();
 
         this._settingsSignals = [
@@ -248,7 +324,7 @@ export class PanelManager {
         let dockMode = this._settings.get('layout-mode') === 'DOCK';
 
         if (dockMode) {
-            this._topBar = new TopBar(this._settings);
+            this._topBar = new TopBar(this._settings, this._shared);
             this._topBar.enable();
         }
 
@@ -256,7 +332,7 @@ export class PanelManager {
             let PanelClass = dockMode ? Dock : PanelInstance;
             let panel = new PanelClass(
                 i, this._settings, this._animator,
-                this._previewManager, this._badgeManager
+                this._previewManager, this._badgeManager, this._shared
             );
             panel.enable();
             this._panels.push(panel);
@@ -329,6 +405,8 @@ export class PanelManager {
         this._hotkeys = null;
         this._showDesktop?.disable();
         this._showDesktop = null;
+        this._desktopToggle?.destroy();
+        this._desktopToggle = null;
 
         this._destroyPanels();
 
