@@ -193,8 +193,10 @@ class PanelInstance {
                 nativeStyle: desktopStyle,
                 activitiesTarget: gnomeDots ? this._activitiesBox : null,
             });
-            this._systemIndicators.centerActor.y_align = Clutter.ActorAlign.CENTER;
-            this._systemIndicators.actor.y_align = Clutter.ActorAlign.CENTER;
+            // Dash-to-panel style: tray buttons fill the panel height, like the app tiles
+            let trayAlign = desktopStyle ? Clutter.ActorAlign.FILL : Clutter.ActorAlign.CENTER;
+            this._systemIndicators.centerActor.y_align = trayAlign;
+            this._systemIndicators.actor.y_align = trayAlign;
             this._centerBox.add_child(this._systemIndicators.centerActor);
             this._rightBox.add_child(this._systemIndicators.actor);
         }

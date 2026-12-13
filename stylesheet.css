@@ -835,3 +835,26 @@
 .fusion-app-button.fusion-desktop-button.focused:hover {
     background-color: rgba(238, 238, 238, 0.25);
 }
+
+/* Tray, clock and workspace dots hover like the app tiles: full height,
+   8px corners, same greys (instead of GNOME's inset pills) */
+.fusion-desktop-style #panel .panel-button,
+.fusion-desktop-style #panel .panel-button.clock-display .clock {
+    border: 0 !important;
+    border-radius: 8px;
+    box-shadow: none !important;
+}
+
+.fusion-desktop-style #panel .panel-button:hover,
+.fusion-desktop-style #panel .panel-button:focus,
+.fusion-desktop-style #panel .panel-button.clock-display:hover,
+.fusion-desktop-style #panel .panel-button.clock-display:focus {
+    background-color: rgba(238, 238, 236, 0.10) !important;
+}
+
+.fusion-desktop-style #panel .panel-button:active,
+.fusion-desktop-style #panel .panel-button:checked,
+.fusion-desktop-style #panel .panel-button.clock-display:active,
+.fusion-desktop-style #panel .panel-button.clock-display:checked {
+    background-color: rgba(238, 238, 238, 0.25) !important;
+}
