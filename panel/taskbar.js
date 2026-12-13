@@ -9,6 +9,10 @@ import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import { AppContextMenu } from './contextMenu.js';
 import { DragDropManager } from './dragDrop.js';
 import { Tooltip } from './tooltip.js';
+import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
+
+// Hovering a file drag over an icon this long brings the app forward
+const SPRING_LOAD_MS = 700;
 
 // ============================================
 // Individual App Icon Button
@@ -71,6 +75,11 @@ class AppIconButton extends St.Button {
             this._badgeWidget = badgeManager.createBadgeWidget(app.get_id());
             this._iconContainer.add_child(this._badgeWidget);
         }
+        if (badgeManager && settings.get('show-app-progress')) {
+            this._progressWidget = badgeManager.createProgressWidget(
+                app.get_id(), Math.round(iconSize * 0.8));
+            this._iconContainer.add_child(this._progressWidget);
+        }
         this._positionOverlays();
 
         this._mainBox.add_child(this._iconContainer);
@@ -111,6 +120,35 @@ class AppIconButton extends St.Button {
         this.connect('notify::pressed', () => {
             this._pressEffect.enabled = this.pressed;
         });
+
+        // Drop target for drags from apps (files, text): spring-loading
+        this._springId = 0;
+        this._delegate = this;
+    }
+
+    // Dragging a file from an app over the icon brings that app's window
+    // forward, so the file can be dropped into it (GNOME Shell only reports
+    // the pointer position of such drags, never the dropped data)
+    handleDragOver(source) {
+        if (source !== Main.xdndHandler)
+            return DND.DragMotionResult.CONTINUE;
+
+        if (!this._springId && this._getWindows().length > 0) {
+            this._springId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SPRING_LOAD_MS, () => {
+                this._springId = 0;
+                let [px, py] = global.get_pointer();
+                let [x, y] = this.get_transformed_position();
+                let [w, h] = this.get_transformed_size();
+                if (px >= x && px < x + w && py >= y && py < y + h) {
+                    let recent = [...this._getWindows()].sort((a, b) =>
+                        b.get_user_time() - a.get_user_time())[0];
+                    if (recent)
+                        Main.activateWindow(recent);
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+        return DND.DragMotionResult.CONTINUE;
     }
 
     get app() {
@@ -148,17 +186,24 @@ class AppIconButton extends St.Button {
         this._tooltip?.reposition(this._iconSize * (scale - 1));
     }
 
-    // Badge follows the top-right corner of the (possibly magnified) icon
+    // Badge follows the top-right corner of the (possibly magnified) icon,
+    // the progress bar its bottom edge
     _positionOverlays() {
-        if (!this._badgeWidget)
-            return;
-
         let size = this._iconSize * this._scale;
         let center = (this._iconSize + 4) / 2;
         let bottom = this._iconSize + 2;
-        this._badgeWidget.set_position(
+
+        this._badgeWidget?.set_position(
             Math.round(center + size / 2 - 11),
             Math.round(bottom - size - 3));
+
+        if (this._progressWidget) {
+            this._progressWidget.set_scale(this._scale, this._scale);
+            this._progressWidget.set_pivot_point(0.5, 1);
+            this._progressWidget.set_position(
+                Math.round(center - this._progressWidget.width / 2),
+                Math.round(bottom - this._iconSize * 0.14 - 4));
+        }
     }
 
     get icon() {
@@ -252,6 +297,18 @@ class AppIconButton extends St.Button {
             height: Math.round(height),
         });
         this._getWindows().forEach(win => win.set_icon_geometry(rect));
+    }
+
+    // Super+N: like a click, but never opens the preview popup
+    activateFromKeyboard() {
+        let windows = this._getWindows();
+        if (windows.length > 0 && this._settings.get('click-action') === 'PREVIEW') {
+            let recent = [...windows].sort((a, b) =>
+                b.get_user_time() - a.get_user_time())[0];
+            Main.activateWindow(recent);
+            return;
+        }
+        this._activate();
     }
 
     _activate() {
@@ -407,6 +464,14 @@ class AppIconButton extends St.Button {
 
     _onDestroy() {
         this._stopLaunchBounce();
+        if (this._springId) {
+            GLib.source_remove(this._springId);
+            this._springId = 0;
+        }
+        if (this._progressWidget) {
+            this._badgeManager?.releaseBadgeWidget(this._progressWidget);
+            this._progressWidget = null;
+        }
         if (this._geometryId) {
             GLib.source_remove(this._geometryId);
             this._geometryId = 0;
@@ -498,7 +563,7 @@ export class Taskbar {
                 () => this._queueRefresh()),
             // Size changes need fresh icons
             ...this._settings.connectKeys(
-                ['icon-size', 'icon-margin', 'show-app-badges'],
+                ['icon-size', 'icon-margin', 'show-app-badges', 'show-app-progress'],
                 () => this._rebuild()),
         ];
     }
@@ -600,6 +665,8 @@ export class Taskbar {
 
     // New icons grow in, except during the first build
     _onButtonAdded(button) {
+        // On stage first: the animation measures it; _refresh then orders it
+        this.actor.add_child(button);
         if (this._built)
             this._animator?.animateItemIn(button);
     }

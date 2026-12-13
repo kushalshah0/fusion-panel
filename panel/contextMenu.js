@@ -11,11 +11,11 @@ export function isAnyMenuOpen() {
     return _openMenus.size > 0;
 }
 
-export class AppContextMenu {
-    constructor(sourceActor, app, settings, side = 'BOTTOM') {
+// Themed popup menu anchored to a dock or bar item; subclasses fill it in
+// _buildMenu() each time it opens
+export class FusionMenu {
+    constructor(sourceActor, side = 'BOTTOM') {
         this._source = sourceActor;
-        this._app = app;
-        this._settings = settings;
 
         // Arrow points at the icon: menu opens away from the screen edge
         let arrowSide = side === 'TOP' ? St.Side.TOP : St.Side.BOTTOM;
@@ -47,6 +47,32 @@ export class AppContextMenu {
         this.menu.actor.add_style_class_name(themeClass());
 
         this.menu.open();
+    }
+
+    _buildMenu() {}
+
+    close() {
+        this.menu?.close();
+    }
+
+    destroy() {
+        if (!this.menu)
+            return;
+
+        _openMenus.delete(this);
+        this.menu.disconnect(this._openStateId);
+        this._manager.removeMenu(this.menu);
+        this.menu.destroy();
+        this.menu = null;
+        this._manager = null;
+    }
+}
+
+export class AppContextMenu extends FusionMenu {
+    constructor(sourceActor, app, settings, side = 'BOTTOM') {
+        super(sourceActor, side);
+        this._app = app;
+        this._settings = settings;
     }
 
     _buildMenu() {
@@ -125,21 +151,5 @@ export class AppContextMenu {
             let quitItem = this.menu.addAction('Quit', () => app.request_quit());
             quitItem.add_style_class_name('fusion-context-quit');
         }
-    }
-
-    close() {
-        this.menu?.close();
-    }
-
-    destroy() {
-        if (!this.menu)
-            return;
-
-        _openMenus.delete(this);
-        this.menu.disconnect(this._openStateId);
-        this._manager.removeMenu(this.menu);
-        this.menu.destroy();
-        this.menu = null;
-        this._manager = null;
     }
 }

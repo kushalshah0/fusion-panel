@@ -244,5 +244,41 @@
       <summary>Animation duration in ms</summary>
     </key>
 
+    <!-- ===== Dock extras ===== -->
+    <key name="dock-show-trash" type="b">
+      <default>true</default>
+      <summary>Show the Trash in the dock</summary>
+    </key>
+
+    <key name="dock-show-downloads" type="b">
+      <default>true</default>
+      <summary>Show a Downloads stack in the dock</summary>
+    </key>
+
+    <key name="dock-show-documents" type="b">
+      <default>false</default>
+      <summary>Show a Documents stack in the dock</summary>
+    </key>
+
+    <key name="app-hotkeys" type="b">
+      <default>true</default>
+      <summary>Super+1..9 open or focus the apps in the dock, in dock order</summary>
+    </key>
+
+    <key name="show-app-progress" type="b">
+      <default>true</default>
+      <summary>Show progress bars that apps report (downloads, copies)</summary>
+    </key>
+
+    <key name="topbar-show-media" type="b">
+      <default>true</default>
+      <summary>Show what is playing in the top bar</summary>
+    </key>
+
+    <key name="show-desktop-hot-corner" type="b">
+      <default>false</default>
+      <summary>Bottom-right hot corner shows the desktop</summary>
+    </key>
+
   </schema>
 </schemalist>

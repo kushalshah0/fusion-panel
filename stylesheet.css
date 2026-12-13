@@ -521,3 +521,100 @@
 .fusion-topbar .fusion-workspace-indicator {
     margin: 0 4px;
 }
+
+/* ===== PROGRESS BAR (LauncherEntry progress) ===== */
+.fusion-app-progress {
+    height: 4px;
+    border-radius: 2px;
+    background-color: rgba(0, 0, 0, 0.45);
+}
+
+.fusion-app-progress-fill {
+    height: 4px;
+    border-radius: 2px;
+    background-color: #0a84ff;
+}
+
+/* ===== TRASH AND STACKS ===== */
+.fusion-dock-trash:drop .fusion-dock-item-icon {
+    background-color: rgba(255, 59, 48, 0.25);
+    border-radius: 14px;
+}
+
+.fusion-stack-menu .popup-menu-content {
+    min-width: 260px;
+}
+
+.fusion-stack-entry .popup-menu-icon {
+    icon-size: 24px;
+}
+
+.fusion-stack-entry .popup-menu-item-label,
+.fusion-stack-entry StLabel {
+    max-width: 300px;
+}
+
+.fusion-stack-empty {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+/* ===== NOW PLAYING ===== */
+.fusion-topbar-media-box {
+    spacing: 6px;
+}
+
+.fusion-topbar-media-label {
+    font-size: 12px;
+    max-width: 220px;
+}
+
+.fusion-topbar-media:paused {
+    opacity: 0.6;
+}
+
+.fusion-media-menu .popup-menu-content {
+    min-width: 280px;
+}
+
+.fusion-media-info {
+    spacing: 12px;
+}
+
+.fusion-media-cover {
+    border-radius: 8px;
+}
+
+.fusion-media-title {
+    font-weight: bold;
+    max-width: 200px;
+}
+
+.fusion-media-artist {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
+    max-width: 200px;
+}
+
+.fusion-theme-light .fusion-media-artist,
+.fusion-theme-light .fusion-stack-empty {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+.fusion-media-controls {
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+
+.fusion-media-control {
+    border-radius: 99px;
+    padding: 8px;
+    margin: 0 6px;
+}
+
+.fusion-media-control:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.fusion-theme-light .fusion-media-control:hover {
+    background-color: rgba(0, 0, 0, 0.08);
+}

@@ -280,10 +280,24 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         dockGroup.add(this._switchRow(settings, 'dock-show-apps-button', 'Applications Button', 'Show the app grid button'));
         page.add(dockGroup);
 
+        let extrasGroup = new Adw.PreferencesGroup({
+            title: 'Stacks and Trash',
+            description: 'Shown at the end of the dock, after a separator',
+        });
+        extrasGroup.add(this._switchRow(settings, 'dock-show-downloads', 'Downloads',
+            'Click for your latest downloads, right-click to open the folder'));
+        extrasGroup.add(this._switchRow(settings, 'dock-show-documents', 'Documents',
+            'Click for your latest documents, right-click to open the folder'));
+        extrasGroup.add(this._switchRow(settings, 'dock-show-trash', 'Trash',
+            'Drop a pinned app on it to remove it from the dock; right-click to empty'));
+        page.add(extrasGroup);
+
         let topBarGroup = new Adw.PreferencesGroup({ title: 'Top Bar' });
         topBarGroup.add(this._intRow(settings, 'topbar-height', 'Height', 'Height in pixels', 22, 48, 1));
         topBarGroup.add(this._switchRow(settings, 'topbar-show-window-title', 'Window Title',
             'Show the focused window title after the app name'));
+        topBarGroup.add(this._switchRow(settings, 'topbar-show-media', 'Now Playing',
+            'Current track from music and video apps, click for controls'));
         topBarGroup.add(this._switchRow(settings, 'show-workspace-indicator', 'Workspace Indicator', 'Show workspace dots'));
         page.add(topBarGroup);
 
@@ -350,6 +364,10 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         group.add(this._comboRow(settings, 'click-action', 'Click Action', 'What clicking a running app does',
             [['TOGGLE', 'Focus or minimize'], ['CYCLE', 'Cycle windows'], ['PREVIEW', 'Show previews'], ['LAUNCH', 'New window']]));
         group.add(this._switchRow(settings, 'show-app-badges', 'Badges', 'Unread counts from apps that report them'));
+        group.add(this._switchRow(settings, 'show-app-progress', 'Progress Bars',
+            'Download and copy progress from apps that report it'));
+        group.add(this._switchRow(settings, 'app-hotkeys', 'Super+1 to 9',
+            'Open or focus the apps in the dock, in dock order'));
         page.add(group);
 
         let previewGroup = new Adw.PreferencesGroup({
@@ -383,6 +401,11 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         autoHideGroup.add(this._intRow(settings, 'pressure-threshold', 'Reveal Pressure', 'Mouse pressure to reveal', 10, 500, 10));
         autoHideGroup.add(this._switchRow(settings, 'show-panel-on-overview', 'Show in Overview', 'Keep visible in Activities'));
         page.add(autoHideGroup);
+
+        let desktopGroup = new Adw.PreferencesGroup({ title: 'Desktop' });
+        desktopGroup.add(this._switchRow(settings, 'show-desktop-hot-corner', 'Show Desktop Hot Corner',
+            'Push the pointer into the bottom-right corner to hide all windows; again to bring them back'));
+        page.add(desktopGroup);
 
         let animGroup = new Adw.PreferencesGroup({
             title: 'Animations',

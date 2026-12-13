@@ -2,11 +2,13 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 
-// Badge counts from the Unity LauncherEntry D-Bus API (count, urgent)
+// Badge counts and progress from the Unity LauncherEntry D-Bus API
+// (count, urgent, progress)
+const EMPTY = { count: 0, urgent: false, progress: 0, progressVisible: false };
 export class BadgeManager {
     constructor(settings) {
         this._settings = settings;
-        this._badges = new Map();   // appId -> { count, urgent }
+        this._badges = new Map();   // appId -> { count, urgent, progress, progressVisible }
         this._listeners = new Map(); // appId -> Set(callback)
         this._widgets = new Map();   // widget -> { appId, callback }
 
@@ -34,7 +36,7 @@ export class BadgeManager {
         try {
             let [appUri, properties] = params.deep_unpack();
             let appId = appUri.replace('application://', '');
-            let badge = { ...(this._badges.get(appId) ?? { count: 0, urgent: false }) };
+            let badge = { ...(this._badges.get(appId) ?? EMPTY) };
 
             if ('count' in properties)
                 badge.count = Number(properties['count'].deep_unpack());
@@ -42,6 +44,10 @@ export class BadgeManager {
                 badge.count = 0;
             if ('urgent' in properties)
                 badge.urgent = properties['urgent'].deep_unpack();
+            if ('progress' in properties)
+                badge.progress = Math.min(Math.max(Number(properties['progress'].deep_unpack()), 0), 1);
+            if ('progress-visible' in properties)
+                badge.progressVisible = !!properties['progress-visible'].deep_unpack();
 
             this._set(appId, badge);
         } catch (e) {
@@ -50,7 +56,7 @@ export class BadgeManager {
     }
 
     _set(appId, badge) {
-        if (badge.count > 0 || badge.urgent)
+        if (badge.count > 0 || badge.urgent || badge.progressVisible)
             this._badges.set(appId, badge);
         else
             this._badges.delete(appId);
@@ -63,8 +69,11 @@ export class BadgeManager {
         return this._badges.get(appId) || null;
     }
 
+    // Clears the count and urgency; progress belongs to the app's work
     clearBadge(appId) {
-        this._set(appId, { count: 0, urgent: false });
+        let badge = this._badges.get(appId);
+        if (badge)
+            this._set(appId, { ...badge, count: 0, urgent: false });
     }
 
     // Create a badge label; every taskbar (one per monitor) gets its own
@@ -90,12 +99,38 @@ export class BadgeManager {
         };
         update(this.getBadge(appId));
 
+        this._listen(widget, appId, update);
+        return widget;
+    }
+
+    // Thin bar under the icon that fills with the app's reported progress
+    createProgressWidget(appId, width) {
+        let widget = new St.Widget({
+            style_class: 'fusion-app-progress',
+            width,
+            visible: false,
+        });
+        let fill = new St.Widget({ style_class: 'fusion-app-progress-fill' });
+        widget.add_child(fill);
+
+        let update = data => {
+            let visible = !!data?.progressVisible;
+            widget.visible = visible;
+            if (visible)
+                fill.set_size(Math.max(Math.round(width * data.progress), 0), widget.height || 4);
+        };
+        widget.connect('notify::height', () => update(this.getBadge(appId)));
+        update(this.getBadge(appId));
+
+        this._listen(widget, appId, update);
+        return widget;
+    }
+
+    _listen(widget, appId, callback) {
         if (!this._listeners.has(appId))
             this._listeners.set(appId, new Set());
-        this._listeners.get(appId).add(update);
-        this._widgets.set(widget, { appId, callback: update });
-
-        return widget;
+        this._listeners.get(appId).add(callback);
+        this._widgets.set(widget, { appId, callback });
     }
 
     releaseBadgeWidget(widget) {

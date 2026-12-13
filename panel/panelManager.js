@@ -13,13 +13,16 @@ import { GlassSurface } from '../blur/glass.js';
 import { Dock } from './dock.js';
 import { TopBar } from './topBar.js';
 import { trackTheme } from '../utils/theme.js';
+import { AppHotkeys } from './hotkeys.js';
+import { ShowDesktopCorner } from './showDesktop.js';
 
 // Keys that change the structure of the panel and need a full rebuild
 const REBUILD_KEYS = [
     'layout-mode', 'multi-monitor', 'panel-position', 'panel-height', 'panel-margin',
     'auto-hide', 'show-workspace-indicator',
     'dock-icon-size', 'dock-magnification', 'dock-margin', 'dock-show-apps-button',
-    'topbar-height',
+    'topbar-height', 'topbar-show-media',
+    'dock-show-trash', 'dock-show-downloads', 'dock-show-documents',
 ];
 
 // Single monitor panel instance (classic full-width bar)
@@ -156,6 +159,10 @@ class PanelInstance {
         this._glass.setSurfaceStyle(color ? `background-color: ${color};` : '');
     }
 
+    get appButtons() {
+        return this._taskbar?.buttons.filter(b => b.get_parent()) ?? [];
+    }
+
     getPanelActor() {
         return this._panel;
     }
@@ -217,7 +224,13 @@ export class PanelManager {
         this._monitorsChangedId = Main.layoutManager.connect(
             'monitors-changed', () => this._queueRebuild());
 
+        this._hotkeys = new AppHotkeys(() => this._primaryPanel()?.appButtons ?? []);
+        this._showDesktop = new ShowDesktopCorner();
+        this._syncExtras();
+
         this._settingsSignals = [
+            ...this._settings.connectKeys(
+                ['app-hotkeys', 'show-desktop-hot-corner'], () => this._syncExtras()),
             ...this._settings.connectKeys(REBUILD_KEYS, () => this._queueRebuild()),
             ...this._settings.connectKeys(
                 ['panel-border-radius', 'panel-bg-color'],
@@ -250,6 +263,23 @@ export class PanelManager {
         }
     }
 
+    _primaryPanel() {
+        let primary = Main.layoutManager.primaryIndex;
+        return this._panels.find(p => p._monitorIndex === primary) ?? this._panels[0];
+    }
+
+    // Features that don't depend on the panel layout
+    _syncExtras() {
+        if (this._settings.get('app-hotkeys'))
+            this._hotkeys.enable();
+        else
+            this._hotkeys.disable();
+
+        this._showDesktop.disable();
+        if (this._settings.get('show-desktop-hot-corner'))
+            this._showDesktop.enable();
+    }
+
     get docks() {
         return this._panels.filter(p => p instanceof Dock);
     }
@@ -271,6 +301,8 @@ export class PanelManager {
             this._previewManager?.hidePreview();
             this._destroyPanels();
             this._buildPanels();
+            // The corner follows the primary monitor
+            this._syncExtras();
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -292,6 +324,11 @@ export class PanelManager {
 
         this._settings.disconnectIds(this._settingsSignals);
         this._settingsSignals = null;
+
+        this._hotkeys?.disable();
+        this._hotkeys = null;
+        this._showDesktop?.disable();
+        this._showDesktop = null;
 
         this._destroyPanels();
 

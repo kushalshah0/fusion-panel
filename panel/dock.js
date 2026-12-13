@@ -4,6 +4,7 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { Taskbar } from './taskbar.js';
 import { DockItem } from './dockItem.js';
+import { createTrashItem, createFolderStackItem } from './dockExtras.js';
 import { Magnifier } from './magnifier.js';
 import { AutoHideManager } from './autoHide.js';
 import { GlassSurface } from '../blur/glass.js';
@@ -160,6 +161,22 @@ export class Dock {
         );
         this._box.add_child(this._taskbar.actor);
 
+        // Stacks and Trash after a separator, like macOS
+        if (this._settings.get('dock-show-downloads')) {
+            let item = createFolderStackItem(this, GLib.UserDirectory.DIRECTORY_DOWNLOAD,
+                'Downloads', 'folder-download');
+            if (item)
+                this.addExtraItem(item);
+        }
+        if (this._settings.get('dock-show-documents')) {
+            let item = createFolderStackItem(this, GLib.UserDirectory.DIRECTORY_DOCUMENTS,
+                'Documents', 'folder-documents');
+            if (item)
+                this.addExtraItem(item);
+        }
+        if (this._settings.get('dock-show-trash'))
+            this.addExtraItem(createTrashItem(this));
+
         // === Magnification ===
         this._magnifier = new Magnifier({
             reactiveActor: this._zone,
@@ -206,6 +223,11 @@ export class Dock {
             duration: 420,
             mode: Clutter.AnimationMode.EASE_OUT_BACK,
         });
+    }
+
+    // App icons in dock order, for Super+1..9
+    get appButtons() {
+        return this._taskbar?.buttons.filter(b => b.get_parent()) ?? [];
     }
 
     get magnifiableItems() {

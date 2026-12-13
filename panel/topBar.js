@@ -6,6 +6,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { SystemIndicators } from './systemIndicators.js';
 import { WorkspaceIndicator } from './workspaceIndicator.js';
 import { AppContextMenu } from './contextMenu.js';
+import { MediaIndicator } from './mediaIndicator.js';
 import { GlassSurface } from '../blur/glass.js';
 import { trackTheme } from '../utils/theme.js';
 
@@ -91,6 +92,11 @@ export class TopBar {
             x_align: Clutter.ActorAlign.END,
         });
         box.add_child(right);
+
+        if (this._settings.get('topbar-show-media')) {
+            this._media = new MediaIndicator();
+            right.add_child(this._media.actor);
+        }
 
         if (this._settings.get('show-workspace-indicator')) {
             this._workspaceIndicator = new WorkspaceIndicator(this._settings);
@@ -191,6 +197,9 @@ export class TopBar {
 
         this._appMenu?.destroy();
         this._appMenu = null;
+
+        this._media?.destroy();
+        this._media = null;
 
         this._workspaceIndicator?.destroy();
         this._workspaceIndicator = null;
