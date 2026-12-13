@@ -37,7 +37,8 @@ export class SettingsManager {
             case 'i': return this._settings.get_int(key);
             case 'd': return this._settings.get_double(key);
             case 's': return this._settings.get_string(key);
-            default: return this._settings.get_value(key);
+            case 'as': return this._settings.get_strv(key);
+            default: return this._settings.get_value(key).deep_unpack();
         }
     }
 
@@ -50,6 +51,7 @@ export class SettingsManager {
             case 'i': this._settings.set_int(key, value); break;
             case 'd': this._settings.set_double(key, value); break;
             case 's': this._settings.set_string(key, value); break;
+            case 'as': this._settings.set_strv(key, value); break;
         }
     }
 
@@ -57,6 +59,21 @@ export class SettingsManager {
         const id = this._settings.connect(`changed::${key}`, callback);
         this._connections.push(id);
         return id;
+    }
+
+    // Connect one callback to several keys; returns the list of ids
+    connectKeys(keys, callback) {
+        return keys.map(key => this.connect(key, callback));
+    }
+
+    disconnectIds(ids) {
+        ids?.forEach(id => {
+            try { this.disconnect(id); } catch (e) {}
+        });
+    }
+
+    get gsettings() {
+        return this._settings;
     }
 
     disconnect(id) {

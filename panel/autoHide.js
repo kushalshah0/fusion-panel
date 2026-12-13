@@ -4,6 +4,7 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PointerWatcher from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
+import { isAnyMenuOpen } from './contextMenu.js';
 
 const POINTER_POLL_MS = 200;
 
@@ -152,9 +153,16 @@ export class AutoHideManager {
         Main.layoutManager._updateHotCorners();
     }
 
+    // Panel menus (quick settings, calendar), app menus or a window preview
     _hasOpenPopup() {
         let m = Main.panel.menuManager.activeMenu;
-        return m !== null && m !== undefined;
+        return (m !== null && m !== undefined) || isAnyMenuOpen() ||
+            !!this._extraPopupCheck?.();
+    }
+
+    // Lets the owner add its own "keep visible" conditions (e.g. preview open)
+    setPopupCheck(fn) {
+        this._extraPopupCheck = fn;
     }
 
     _getMonitor() {

@@ -3,6 +3,16 @@
   <schema id="org.gnome.shell.extensions.fusion-panel"
           path="/org/gnome/shell/extensions/fusion-panel/">
 
+    <!-- ===== Layout ===== -->
+    <key name="layout-mode" type="s">
+      <choices>
+        <choice value='PANEL'/>
+        <choice value='DOCK'/>
+      </choices>
+      <default>'PANEL'</default>
+      <summary>Layout: PANEL (single full-width bar) or DOCK (top bar and floating dock)</summary>
+    </key>
+
     <!-- ===== Panel Settings ===== -->
     <key name="panel-position" type="s">
       <default>'BOTTOM'</default>
@@ -25,8 +35,9 @@
     </key>
 
     <key name="panel-bg-color" type="s">
-      <default>'rgba(0, 0, 0, 0.3)'</default>
+      <default>''</default>
       <summary>Panel background color</summary>
+      <description>Any CSS colour, e.g. rgba(0, 0, 0, 0.3). Empty uses the theme's glass tint.</description>
     </key>
 
     <!-- ===== Multi-Monitor ===== -->
@@ -66,6 +77,18 @@
       <summary>Hot edge pressure threshold to reveal panel</summary>
     </key>
 
+    <!-- ===== Appearance ===== -->
+    <key name="theme" type="s">
+      <choices>
+        <choice value='AUTO'/>
+        <choice value='DARK'/>
+        <choice value='LIGHT'/>
+        <choice value='GRAPHITE'/>
+      </choices>
+      <default>'AUTO'</default>
+      <summary>Theme: AUTO follows the system light/dark style</summary>
+    </key>
+
     <!-- ===== Blur Settings ===== -->
     <key name="blur-enabled" type="b">
       <default>true</default>
@@ -78,13 +101,18 @@
     </key>
 
     <key name="blur-brightness" type="d">
-      <default>0.6</default>
+      <default>0.85</default>
       <summary>Blur brightness</summary>
     </key>
 
-    <key name="dynamic-blur" type="b">
-      <default>false</default>
-      <summary>Dynamic blur (blur windows behind panel)</summary>
+    <key name="blur-mode" type="s">
+      <choices>
+        <choice value='LIVE'/>
+        <choice value='STATIC'/>
+      </choices>
+      <default>'LIVE'</default>
+      <summary>Blur mode</summary>
+      <description>LIVE blurs everything behind the panel (windows included); STATIC only blurs the wallpaper but keeps exact rounded corners and costs less</description>
     </key>
 
     <!-- ===== Taskbar Settings ===== -->
@@ -111,6 +139,11 @@
     <key name="isolate-workspaces" type="b">
       <default>false</default>
       <summary>Isolate workspaces</summary>
+    </key>
+
+    <key name="isolate-monitors" type="b">
+      <default>false</default>
+      <summary>Only show windows from the panel's own monitor</summary>
     </key>
 
     <key name="click-action" type="s">

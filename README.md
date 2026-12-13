@@ -63,17 +63,18 @@ fusion-panel@kushalshah0/
 │   ├── workspaceIndicator.js  # Workspace dots/numbers
 │   ├── windowPreview.js       # Thumbnail previews on hover
 │   ├── contextMenu.js         # Right-click menus on app icons
+│   ├── tooltip.js             # Glass tooltips for icons
 │   ├── appBadge.js            # Notification badges
 │   ├── dragDrop.js            # Drag and drop for reordering
 │   └── autoHide.js            # Auto-hide logic
 ├── blur/
-│   ├── blurManager.js         # Static blur pipeline and positioning
-│   ├── blurEffect.js          # Shell.BlurEffect wrapper
-│   └── dynamicBlur.js        # Dynamic blur tracking windows behind panel
+│   ├── glass.js               # Glass surface: live/static blur, tint, border
+│   └── roundedCorners.js      # GLSL rounded-corner mask for static blur
 ├── animations/
 │   └── animator.js           # Animation effects (show/hide, transitions)
 ├── utils/
-│   └── settings.js           # GSettings helper class
+│   ├── settings.js           # GSettings helper class
+│   └── theme.js              # Dark/light/graphite theme tracking
 └── schemas/
     └── org.gnome.shell.extensions.fusion-panel.gschema.xml
 ```
@@ -98,16 +99,9 @@ fusion-panel@kushalshah0/
 
 ### Blur Effects
 
-- **Static Blur**: Blur the wallpaper behind the panel
-  - Toggle blur on/off
-  - Adjust blur intensity (sigma: 0-100)
-  - Adjust blur brightness (0.0-1.0)
-  - Automatic synchronization with panel position
-
-- **Dynamic Blur**: Track and blur windows behind the panel
-  - Real-time window tracking
-  - Works with fullscreen windows
-  - Performance optimized with timer-based updates
+- **Live blur** (default): GPU background blur of everything behind the panel, windows included
+- **Static blur**: blurs only the wallpaper; cheaper, and keeps exact rounded corners via a GLSL mask
+- Adjustable intensity and brightness, follows wallpaper and monitor changes
 
 ### Taskbar
 
@@ -159,11 +153,12 @@ All settings are stored in GSettings and can be configured via the Preferences w
 | `panel-height` | int | 48 | Panel height in pixels |
 | `panel-margin` | int | 0 | Side margin for floating effect |
 | `panel-border-radius` | int | 0 | Corner radius in pixels |
-| `panel-bg-color` | string | "rgba(0, 0, 0, 0.3)" | Background color |
-| `blur-enabled` | boolean | true | Enable static blur |
+| `panel-bg-color` | string | "" | Background color (empty = theme tint) |
+| `theme` | string | "AUTO" | AUTO, DARK, LIGHT or GRAPHITE |
+| `blur-enabled` | boolean | true | Enable blur |
+| `blur-mode` | string | "LIVE" | LIVE (windows too) or STATIC (wallpaper only) |
 | `blur-sigma` | int | 30 | Blur intensity |
-| `blur-brightness` | double | 0.6 | Blur brightness |
-| `dynamic-blur` | boolean | false | Enable dynamic blur |
+| `blur-brightness` | double | 0.85 | Blur brightness |
 | `multi-monitor` | boolean | true | Show panel on all monitors |
 | `auto-hide` | boolean | false | Auto-hide panel |
 | `auto-hide-timeout` | int | 300 | Delay before hiding (ms) |
@@ -172,6 +167,7 @@ All settings are stored in GSettings and can be configured via the Preferences w
 | `show-favorites` | boolean | true | Show favorite apps |
 | `show-running-apps` | boolean | true | Show running apps |
 | `isolate-workspaces` | boolean | false | Show only current workspace apps |
+| `isolate-monitors` | boolean | false | Show only apps with windows on the panel's monitor |
 | `click-action` | string | "TOGGLE" | App icon click behavior |
 | `show-window-previews` | boolean | true | Show window thumbnails |
 | `preview-delay` | int | 300 | Delay before showing preview (ms) |
@@ -192,10 +188,8 @@ All settings are stored in GSettings and can be configured via the Preferences w
    - Create Animator for animations
    - Create WindowPreviewManager and BadgeManager
    - Create PanelManager and enable it (creates per-monitor panels)
-   - Create BlurManager and DynamicBlurManager
+   - Each panel draws its background with a GlassSurface
 3. **disable()**:
-   - Disable and destroy BlurManager
-   - Disable and destroy DynamicBlurManager
    - Disable and destroy PanelManager (restores original GNOME panel)
    - Clean up settings
 

@@ -15,6 +15,20 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             icon_name: 'view-app-grid-symbolic',
         });
 
+        // --- Conflicting extensions ---
+        let conflicts = this._findConflicts();
+        if (conflicts.length > 0) {
+            let warnGroup = new Adw.PreferencesGroup();
+            let row = new Adw.ActionRow({
+                title: 'Another panel or dock extension is enabled',
+                subtitle: `${conflicts.join(', ')} will overlap with Fusion Panel. Disable it in the Extensions app.`,
+            });
+            row.add_prefix(new Gtk.Image({ icon_name: 'dialog-warning-symbolic', valign: Gtk.Align.CENTER }));
+            row.add_css_class('warning');
+            warnGroup.add(row);
+            panelPage.add(warnGroup);
+        }
+
         // --- Position & Size ---
         let posGroup = new Adw.PreferencesGroup({
             title: 'Position & Size',
@@ -34,6 +48,12 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         posGroup.add(this._createSpinRow(settings, 'panel-border-radius', 'Border Radius', 'Corner rounding', 0, 30, 1));
 
         panelPage.add(posGroup);
+
+        // --- Appearance ---
+        let appearanceGroup = new Adw.PreferencesGroup({ title: 'Appearance' });
+        appearanceGroup.add(this._createComboRow(settings, 'theme', 'Theme', 'Auto follows the system light/dark style',
+            [['AUTO', 'Auto'], ['DARK', 'Dark'], ['LIGHT', 'Light'], ['GRAPHITE', 'Graphite']]));
+        panelPage.add(appearanceGroup);
 
         // --- Multi Monitor ---
         let monitorGroup = new Adw.PreferencesGroup({
@@ -74,7 +94,9 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         });
         blurGroup.add(brightnessRow);
 
-        blurGroup.add(this._createSwitchRow(settings, 'dynamic-blur', 'Dynamic Blur', 'Blur windows behind panel (more GPU intensive)'));
+        blurGroup.add(this._createComboRow(settings, 'blur-mode', 'Blur Mode',
+            'Live blurs windows behind the panel; Static only blurs the wallpaper (cheaper, exact rounded corners)',
+            [['LIVE', 'Live'], ['STATIC', 'Static (wallpaper)']]));
 
         blurPage.add(blurGroup);
 
@@ -96,6 +118,7 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         taskbarGroup.add(this._createSwitchRow(settings, 'show-favorites', 'Show Favorites', 'Display pinned apps'));
         taskbarGroup.add(this._createSwitchRow(settings, 'show-running-apps', 'Show Running Apps', 'Display open applications'));
         taskbarGroup.add(this._createSwitchRow(settings, 'isolate-workspaces', 'Isolate Workspaces', 'Only show apps from current workspace'));
+        taskbarGroup.add(this._createSwitchRow(settings, 'isolate-monitors', 'Isolate Monitors', 'Only show apps with windows on the same monitor'));
         taskbarGroup.add(this._createSwitchRow(settings, 'enable-drag-drop', 'Enable Drag & Drop', 'Reorder icons by dragging'));
         taskbarGroup.add(this._createSwitchRow(settings, 'show-context-menu', 'Right-Click Menu', 'Show context menu on right click'));
 
@@ -301,6 +324,32 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         window.add(aboutPage);
 
         window.set_default_size(650, 750);
+    }
+
+    _findConflicts() {
+        const known = {
+            'dash-to-panel@jderose9.github.com': 'Dash to Panel',
+            'dash-to-dock@micxgx.gmail.com': 'Dash to Dock',
+            'ubuntu-dock@ubuntu.com': 'Ubuntu Dock',
+        };
+        let shell = new Gio.Settings({ schema_id: 'org.gnome.shell' });
+        let enabled = shell.get_strv('enabled-extensions');
+        let disabled = shell.get_strv('disabled-extensions');
+        return Object.keys(known)
+            .filter(uuid => enabled.includes(uuid) && !disabled.includes(uuid))
+            .map(uuid => known[uuid]);
+    }
+
+    // Helper: combo row for a string setting; options = [[value, label], ...]
+    _createComboRow(settings, key, title, subtitle, options) {
+        let row = new Adw.ComboRow({ title, subtitle: subtitle || '' });
+        row.set_model(new Gtk.StringList({ strings: options.map(o => o[1]) }));
+        let current = options.findIndex(o => o[0] === settings.get_string(key));
+        row.set_selected(Math.max(current, 0));
+        row.connect('notify::selected', () => {
+            settings.set_string(key, options[row.get_selected()][0]);
+        });
+        return row;
     }
 
     // Helper: Create a switch row bound to a setting

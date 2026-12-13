@@ -1,6 +1,14 @@
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { PanelManager } from './panel/panelManager.js';
 import { SettingsManager } from './utils/settings.js';
+import { initTheme, destroyTheme } from './utils/theme.js';
+
+// Extensions that also replace the panel or dash and fight over the same space
+const CONFLICTING = [
+    'dash-to-panel@jderose9.github.com',
+    'dash-to-dock@micxgx.gmail.com',
+    'ubuntu-dock@ubuntu.com',
+];
 
 export default class FusionPanelExtension extends Extension {
     enable() {
@@ -8,7 +16,10 @@ export default class FusionPanelExtension extends Extension {
 
         try {
             this._settings = new SettingsManager(this.dir);
-            this._panelManager = new PanelManager(this._settings);
+            initTheme(this._settings);
+            this._warnAboutConflicts();
+
+            this._panelManager = new PanelManager(this._settings, this);
             this._panelManager.enable();
 
             log('[Fusion Panel] Enabled successfully!');
@@ -18,12 +29,21 @@ export default class FusionPanelExtension extends Extension {
         }
     }
 
+    _warnAboutConflicts() {
+        let enabled = global.settings.get_strv('enabled-extensions');
+        let active = CONFLICTING.filter(uuid => enabled.includes(uuid));
+        if (active.length > 0)
+            log(`[Fusion Panel] Warning: also enabled ${active.join(', ')}; they will overlap with Fusion Panel`);
+    }
+
     disable() {
         log('[Fusion Panel] Disabling...');
 
         try {
             this._panelManager?.disable();
             this._panelManager = null;
+
+            destroyTheme();
 
             this._settings?.destroy();
             this._settings = null;

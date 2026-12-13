@@ -1,6 +1,6 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
-import Meta from 'gi://Meta';
+import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { Taskbar } from './taskbar.js';
 import { WorkspaceIndicator } from './workspaceIndicator.js';
@@ -9,10 +9,16 @@ import { WindowPreviewManager } from './windowPreview.js';
 import { BadgeManager } from './appBadge.js';
 import { AutoHideManager } from './autoHide.js';
 import { Animator } from '../animations/animator.js';
-import { BlurManager } from '../blur/blurManager.js';
-import { DynamicBlurManager } from '../blur/dynamicBlur.js';
+import { GlassSurface } from '../blur/glass.js';
+import { trackTheme } from '../utils/theme.js';
 
-// Single monitor panel instance
+// Keys that change the structure of the panel and need a full rebuild
+const REBUILD_KEYS = [
+    'multi-monitor', 'panel-position', 'panel-height', 'panel-margin',
+    'auto-hide', 'show-workspace-indicator',
+];
+
+// Single monitor panel instance (classic full-width bar)
 class PanelInstance {
     constructor(monitorIndex, settings, animator, previewManager, badgeManager) {
         this._monitorIndex = monitorIndex;
@@ -23,12 +29,10 @@ class PanelInstance {
         this._isPrimary = monitorIndex === Main.layoutManager.primaryIndex;
 
         this._panel = null;
+        this._glass = null;
         this._taskbar = null;
-        this._clock = null;
         this._workspaceIndicator = null;
         this._systemIndicators = null;
-        this._blurManager = null;
-        this._dynamicBlurManager = null;
         this._autoHideManager = null;
     }
 
@@ -39,30 +43,37 @@ class PanelInstance {
         let panelHeight = this._settings.get('panel-height');
         let panelPosition = this._settings.get('panel-position');
         let panelMargin = this._settings.get('panel-margin');
-        let borderRadius = this._settings.get('panel-border-radius');
-        let bgColor = this._settings.get('panel-bg-color');
 
         let yPos = panelPosition === 'TOP'
             ? monitor.y + panelMargin
             : monitor.y + monitor.height - panelHeight - panelMargin;
 
-        // Create panel
-        this._panel = new St.BoxLayout({
+        this._glass = new GlassSurface(this._settings, {
+            monitorIndex: this._monitorIndex,
+            styleClass: 'fusion-panel',
+            radius: this._settings.get('panel-border-radius'),
+        });
+
+        this._panel = this._glass.actor;
+        this._panel.set({
             name: `fusionPanel-${this._monitorIndex}`,
-            style_class: 'fusion-panel',
             reactive: true,
             track_hover: true,
             x: monitor.x + panelMargin,
             y: yPos,
             width: monitor.width - (panelMargin * 2),
             height: panelHeight,
-            style: `
-                background-color: ${bgColor};
-                border-radius: ${borderRadius}px;
-            `,
+        });
+        this._panel.add_style_class_name(panelPosition === 'TOP' ? 'top' : 'bottom');
+        trackTheme(this._panel);
+        this.updateStyle();
+
+        let box = new St.BoxLayout({
+            style_class: 'fusion-panel-box',
+            x_expand: true,
+            y_expand: true,
         });
 
-        // Three sections
         this._leftBox = new St.BoxLayout({
             style_class: 'fusion-panel-left',
             x_align: Clutter.ActorAlign.START,
@@ -84,24 +95,24 @@ class PanelInstance {
             x_expand: true,
         });
 
-        this._panel.add_child(this._leftBox);
-        this._panel.add_child(this._centerBox);
-        this._panel.add_child(this._rightBox);
+        box.add_child(this._leftBox);
+        box.add_child(this._centerBox);
+        box.add_child(this._rightBox);
+        this._glass.setContent(box);
 
         // === Components ===
 
-        // Workspace indicator
         if (this._settings.get('show-workspace-indicator')) {
             this._workspaceIndicator = new WorkspaceIndicator(this._settings);
             this._leftBox.add_child(this._workspaceIndicator.actor);
         }
 
-        // Taskbar
         this._taskbar = new Taskbar(
             this._settings,
             this._previewManager,
             this._badgeManager,
-            this._animator
+            this._animator,
+            { monitorIndex: this._monitorIndex, side: panelPosition }
         );
         this._leftBox.add_child(this._taskbar.actor);
 
@@ -112,36 +123,33 @@ class PanelInstance {
             this._rightBox.add_child(this._systemIndicators.actor);
         }
 
-        // Add panel to layout
+        // Reserve screen space unless the panel auto-hides, so maximized
+        // windows don't end up underneath it
         Main.layoutManager.addChrome(this._panel, {
-            affectsStruts: false,
+            affectsStruts: !this._settings.get('auto-hide'),
             trackFullscreen: true,
         });
-
-        // === Blur ===
-        if (this._settings.get('dynamic-blur')) {
-            this._dynamicBlurManager = new DynamicBlurManager(this._settings);
-            this._dynamicBlurManager.enable(this._panel);
-        } else if (this._settings.get('blur-enabled')) {
-            this._blurManager = new BlurManager(this._settings);
-            this._blurManager.enable(this._panel);
-        }
-
-        // === Auto-hide ===
-        let blurActor = this._dynamicBlurManager?._blurContainer ||
-                        this._blurManager?._blurActor || null;
+        this._glass.trackActor(this._panel);
 
         this._autoHideManager = new AutoHideManager(
-            this._panel, blurActor, this._settings, this._animator
+            this._panel, null, this._settings, this._animator, this._monitorIndex
         );
+        this._autoHideManager.setPopupCheck(() => this._previewManager?.isOpen);
         this._autoHideManager.enable();
 
         // Entrance animation
         if (this._animator) {
-            let position = this._settings.get('panel-position');
             this._panel.hide();
-            this._animator.animateShow(this._panel, position);
+            this._animator.animateShow(this._panel, panelPosition);
         }
+    }
+
+    updateStyle() {
+        if (!this._glass) return;
+        this._glass.setRadius(this._settings.get('panel-border-radius'));
+        // An explicit colour overrides the theme tint
+        let color = this._settings.get('panel-bg-color').trim();
+        this._glass.setSurfaceStyle(color ? `background-color: ${color};` : '');
     }
 
     getPanelActor() {
@@ -153,15 +161,8 @@ class PanelInstance {
     }
 
     disable() {
-        // Exit animation
         this._autoHideManager?.disable();
         this._autoHideManager = null;
-
-        this._dynamicBlurManager?.disable();
-        this._dynamicBlurManager = null;
-
-        this._blurManager?.disable();
-        this._blurManager = null;
 
         this._workspaceIndicator?.destroy();
         this._workspaceIndicator = null;
@@ -169,17 +170,17 @@ class PanelInstance {
         this._taskbar?.destroy();
         this._taskbar = null;
 
-        // this._clock?.destroy();
-        // this._clock = null;
-
+        // Must run before the panel is destroyed so the indicators get handed back
         this._systemIndicators?.destroy();
         this._systemIndicators = null;
 
         if (this._panel) {
             Main.layoutManager.removeChrome(this._panel);
-            this._panel.destroy();
             this._panel = null;
         }
+
+        this._glass?.destroy();
+        this._glass = null;
     }
 }
 
@@ -194,86 +195,42 @@ export class PanelManager {
         this._animator = null;
         this._previewManager = null;
         this._badgeManager = null;
+        this._rebuildId = 0;
     }
 
     enable() {
-        // Create shared services
         this._animator = new Animator(this._settings);
         this._previewManager = new WindowPreviewManager(this._settings, this._animator);
         this._badgeManager = new BadgeManager(this._settings);
 
-        // Hide original GNOME panel
+        // Hide original GNOME panel and dash
         Main.panel.hide();
         Main.overview.dash.hide();
 
-        // Create panels
-        let multiMonitor = this._settings.get('multi-monitor');
-        let monitorCount = Main.layoutManager.monitors.length;
+        this._buildPanels();
 
-        if (multiMonitor && monitorCount > 1) {
-            // Panel on each monitor
-            for (let i = 0; i < monitorCount; i++) {
-                let panel = new PanelInstance(
-                    i, this._settings, this._animator,
-                    this._previewManager, this._badgeManager
-                );
-                panel.enable();
-                this._panels.push(panel);
-            }
-        } else {
-            // Panel on primary monitor only
-            let panel = new PanelInstance(
-                Main.layoutManager.primaryIndex,
-                this._settings, this._animator,
-                this._previewManager, this._badgeManager
-            );
-            panel.enable();
-            this._panels.push(panel);
-        }
-
-        // Monitor configuration changes
+        // Background actors are recreated on monitor changes too, so wait for that first
         this._monitorsChangedId = Main.layoutManager.connect(
-            'monitors-changed',
-            this._onMonitorsChanged.bind(this)
-        );
+            'monitors-changed', () => this._queueRebuild());
 
-        // Settings changes that require full rebuild
         this._settingsSignals = [
-            this._settings.connect('multi-monitor', () => this._rebuild()),
-            this._settings.connect('panel-position', () => this._rebuild()),
-            this._settings.connect('panel-height', () => this._updateAllPositions()),
-            this._settings.connect('panel-margin', () => this._updateAllPositions()),
-            this._settings.connect('panel-border-radius', () => this._updateAllStyles()),
-            this._settings.connect('panel-bg-color', () => this._updateAllStyles()),
+            ...this._settings.connectKeys(REBUILD_KEYS, () => this._queueRebuild()),
+            ...this._settings.connectKeys(
+                ['panel-border-radius', 'panel-bg-color'],
+                () => this._panels.forEach(p => p.updateStyle())),
         ];
     }
 
-    _onMonitorsChanged() {
-        this._rebuild();
-    }
-
-    _rebuild() {
-        // Disable all panels
-        this._panels.forEach(p => p.disable());
-        this._panels = [];
-
-        // Re-enable
+    _buildPanels() {
         let multiMonitor = this._settings.get('multi-monitor');
         let monitorCount = Main.layoutManager.monitors.length;
+        let indexes = multiMonitor && monitorCount > 1
+            ? [...Array(monitorCount).keys()]
+            : [Main.layoutManager.primaryIndex];
 
-        if (multiMonitor && monitorCount > 1) {
-            for (let i = 0; i < monitorCount; i++) {
-                let panel = new PanelInstance(
-                    i, this._settings, this._animator,
-                    this._previewManager, this._badgeManager
-                );
-                panel.enable();
-                this._panels.push(panel);
-            }
-        } else {
+        for (let i of indexes) {
             let panel = new PanelInstance(
-                Main.layoutManager.primaryIndex,
-                this._settings, this._animator,
+                i, this._settings, this._animator,
                 this._previewManager, this._badgeManager
             );
             panel.enable();
@@ -281,56 +238,44 @@ export class PanelManager {
         }
     }
 
-    _updateAllPositions() {
-        this._panels.forEach(p => {
-            // Easiest to just rebuild each panel
-            let idx = p.getMonitorIndex();
-            p.disable();
-
-            let newPanel = new PanelInstance(
-                idx, this._settings, this._animator,
-                this._previewManager, this._badgeManager
-            );
-            newPanel.enable();
-            this._panels[this._panels.indexOf(p)] = newPanel;
-        });
+    _destroyPanels() {
+        this._panels.forEach(p => p.disable());
+        this._panels = [];
     }
 
-    _updateAllStyles() {
-        this._panels.forEach(p => {
-            let actor = p.getPanelActor();
-            if (actor) {
-                let borderRadius = this._settings.get('panel-border-radius');
-                let bgColor = this._settings.get('panel-bg-color');
-                actor.set_style(`
-                    background-color: ${bgColor};
-                    border-radius: ${borderRadius}px;
-                `);
-            }
+    _queueRebuild() {
+        if (this._rebuildId)
+            return;
+
+        this._rebuildId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._rebuildId = 0;
+            this._previewManager?.hidePreview();
+            this._destroyPanels();
+            this._buildPanels();
+            return GLib.SOURCE_REMOVE;
         });
     }
 
     getPanelActor() {
-        // Return primary panel actor
         return this._panels[0]?.getPanelActor() || null;
     }
 
     disable() {
+        if (this._rebuildId) {
+            GLib.source_remove(this._rebuildId);
+            this._rebuildId = 0;
+        }
+
         if (this._monitorsChangedId) {
             Main.layoutManager.disconnect(this._monitorsChangedId);
             this._monitorsChangedId = null;
         }
 
-        this._settingsSignals?.forEach(id => {
-            try { this._settings.disconnect(id); } catch (e) {}
-        });
+        this._settings.disconnectIds(this._settingsSignals);
         this._settingsSignals = null;
 
-        // Disable all panels
-        this._panels.forEach(p => p.disable());
-        this._panels = [];
+        this._destroyPanels();
 
-        // Destroy shared services
         this._previewManager?.destroy();
         this._previewManager = null;
 

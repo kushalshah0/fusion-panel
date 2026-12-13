@@ -61,8 +61,9 @@ export class DragDropManager {
         // Find the position where the dragged icon should go
         let insertIndex = children.length;
 
+        // x is relative to the taskbar actor, like the children's positions
         for (let i = 0; i < children.length; i++) {
-            let childX = children[i].get_transformed_position()[0];
+            let childX = children[i].x;
             let childW = children[i].width;
 
             if (x < childX + childW / 2) {
@@ -88,8 +89,13 @@ export class DragDropManager {
         let app = source._app;
         let taskbarActor = this._taskbar.actor;
 
-        // Find the new index (where placeholder is)
-        let placeholderIndex = taskbarActor.get_children().indexOf(this._dragPlaceholder);
+        // Favorites position = number of favorite icons in front of the placeholder
+        let favoriteMap = AppFavorites.getAppFavorites().getFavoriteMap();
+        let children = taskbarActor.get_children();
+        let placeholderIndex = children
+            .slice(0, Math.max(children.indexOf(this._dragPlaceholder), 0))
+            .filter(c => c !== source && c._app && favoriteMap[c._app.get_id()])
+            .length;
 
         // Remove placeholder
         if (this._dragPlaceholder.get_parent()) {

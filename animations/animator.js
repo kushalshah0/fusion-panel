@@ -121,27 +121,33 @@ export class Animator {
         });
     }
 
-    animatePreviewShow(actor) {
+    animatePreviewShow(actor, fromTop = false) {
+        actor.remove_all_transitions();
         actor.opacity = 0;
-        actor.scale_y = 0.8;
+        actor.scale_x = 0.94;
+        actor.scale_y = 0.94;
+        actor.translation_y = fromTop ? -6 : 6;
         actor.show();
 
         actor.ease({
             opacity: 255,
+            scale_x: 1.0,
             scale_y: 1.0,
-            duration: 150,
+            translation_y: 0,
+            duration: 180,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
     }
 
     animatePreviewHide(actor, callback) {
+        actor.remove_all_transitions();
         actor.ease({
             opacity: 0,
-            scale_y: 0.8,
-            duration: 100,
+            scale_x: 0.96,
+            scale_y: 0.96,
+            duration: 120,
             mode: Clutter.AnimationMode.EASE_IN_QUAD,
-            onComplete: () => {
-                actor.hide();
+            onStopped: () => {
                 if (callback) callback();
             },
         });

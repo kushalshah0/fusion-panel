@@ -1,12 +1,41 @@
 /* ============================================
-   FUSION PANEL - Complete Stylesheet
+   FUSION PANEL
+   St (GNOME Shell's CSS engine) has no variables, gradients via
+   linear-gradient() or percentage radii, so colours are spelled out
+   per theme: .fusion-theme-dark / -light / -graphite
    ============================================ */
 
-/* ===== PANEL ===== */
-.fusion-panel {
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
-    transition-duration: 200ms;
+/* ===== GLASS SURFACE ===== */
+.fusion-glass {
+    color: #ffffff;
+}
+
+.fusion-surface {
+    background-color: rgba(28, 28, 30, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.fusion-theme-light .fusion-surface {
+    background-color: rgba(246, 246, 248, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+}
+
+.fusion-theme-graphite .fusion-surface {
+    background-color: rgba(58, 58, 62, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.fusion-theme-light {
+    color: #1d1d1f;
+}
+
+/* ===== CLASSIC PANEL ===== */
+.fusion-panel.bottom .fusion-surface {
+    border-width: 1px 0 0 0;
+}
+
+.fusion-panel.top .fusion-surface {
+    border-width: 0 0 1px 0;
 }
 
 .fusion-panel-left,
@@ -18,246 +47,319 @@
 
 /* ===== APP BUTTONS ===== */
 .fusion-app-button {
-    padding: 4px 6px;
-    border-radius: 8px;
+    padding: 3px 5px 2px 5px;
+    border-radius: 10px;
     transition-duration: 150ms;
 }
 
 .fusion-app-button:hover {
-    background-color: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.10);
 }
 
 .fusion-app-button:active {
-    background-color: rgba(255, 255, 255, 0.22);
+    background-color: rgba(255, 255, 255, 0.18);
 }
 
 .fusion-app-button.focused {
-    background-color: rgba(255, 255, 255, 0.1);
-    /* border-bottom: 2px solid #3584e4; */
+    background-color: rgba(255, 255, 255, 0.08);
 }
 
-.fusion-app-button.running .fusion-app-indicator {
-    background-color: rgba(255, 255, 255, 0.7);
+.fusion-theme-light .fusion-app-button:hover,
+.fusion-theme-light .fusion-app-button.focused {
+    background-color: rgba(0, 0, 0, 0.06);
 }
 
-.fusion-app-button.focused .fusion-app-indicator {
-    background-color: #3584e4;
+.fusion-theme-light .fusion-app-button:active {
+    background-color: rgba(0, 0, 0, 0.12);
 }
 
-/* ===== APP INDICATOR ===== */
+/* ===== RUNNING INDICATOR ===== */
 .fusion-app-indicator {
+    width: 4px;
+    height: 4px;
     border-radius: 2px;
-    height: 3px;
     margin-top: 2px;
-    transition-duration: 200ms;
-    background-color: transparent;
+    background-color: rgba(255, 255, 255, 0.55);
 }
 
 .fusion-app-indicator.multi-window {
-    background: linear-gradient(
-        to right,
-        rgba(255,255,255,0.7) 0%,
-        rgba(255,255,255,0.7) 40%,
-        transparent 40%,
-        transparent 60%,
-        rgba(255,255,255,0.7) 60%,
-        rgba(255,255,255,0.7) 100%
-    );
+    width: 10px;
+}
+
+.fusion-app-indicator.focused {
+    width: 16px;
+    background-color: rgba(255, 255, 255, 0.95);
+}
+
+.fusion-theme-light .fusion-app-indicator {
+    background-color: rgba(0, 0, 0, 0.45);
+}
+
+.fusion-theme-light .fusion-app-indicator.focused {
+    background-color: rgba(0, 0, 0, 0.8);
 }
 
 /* ===== APP BADGES ===== */
 .fusion-app-badge {
-    background-color: #e01b24;
-    color: white;
+    background-color: #ff3b30;
+    color: #ffffff;
     font-size: 9px;
     font-weight: bold;
-    border-radius: 8px;
-    min-width: 16px;
-    min-height: 16px;
+    border-radius: 9px;
+    min-width: 17px;
+    min-height: 17px;
     padding: 0 4px;
     text-align: center;
-    border: 1px solid rgba(0, 0, 0, 0.3);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 .fusion-app-badge.urgent {
-    background-color: #ff0000;
-    box-shadow: 0 0 6px rgba(255, 0, 0, 0.6);
+    background-color: #ff453a;
 }
 
 /* ===== TOOLTIP ===== */
 .fusion-tooltip {
-    background-color: rgba(0, 0, 0, 0.8);
-    color: white;
-    border-radius: 6px;
-    padding: 6px 12px;
+    background-color: rgba(36, 36, 38, 0.92);
+    color: #ffffff;
+    border-radius: 8px;
+    padding: 5px 11px;
     font-size: 12px;
     font-weight: 500;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
-/* ===== CLOCK ===== */
+.fusion-tooltip.fusion-theme-light {
+    background-color: rgba(250, 250, 252, 0.95);
+    color: #1d1d1f;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+/* ===== CLOCK (legacy widget) ===== */
 .fusion-clock-container {
     padding: 0 12px;
     spacing: 4px;
 }
 
 .fusion-clock-time {
-    color: white;
     font-size: 13px;
     font-weight: bold;
 }
 
 .fusion-clock-date {
-    color: rgba(255, 255, 255, 0.6);
     font-size: 11px;
 }
 
 /* ===== WORKSPACE INDICATOR ===== */
 .fusion-workspace-indicator {
-    spacing: 0px;
-    padding: 2px 4px;
-    /* background-color: rgba(255, 255, 255, 0.1); */
-    border-radius: 20px;
+    padding: 2px 6px;
     margin: 0 6px;
+    border-radius: 20px;
 }
 
 .fusion-workspace-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 4px;
-    background-color: rgba(255, 255, 255, 0.3);
-    transition-duration: 200ms;
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
     margin: 0 3px;
     padding: 0;
     border: none;
-}
-
-.fusion-workspace-dot.active {
-    background-color: white;
-    width: 25px;
-    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.35);
+    transition-duration: 250ms;
 }
 
 .fusion-workspace-dot:hover {
-    background-color: rgba(255, 255, 255, 0.6);
+    background-color: rgba(255, 255, 255, 0.65);
 }
 
-/* ===== SYSTEM INDICATORS ===== */
+.fusion-workspace-dot.active {
+    width: 18px;
+    background-color: rgba(255, 255, 255, 0.95);
+}
+
+.fusion-theme-light .fusion-workspace-dot {
+    background-color: rgba(0, 0, 0, 0.25);
+}
+
+.fusion-theme-light .fusion-workspace-dot:hover {
+    background-color: rgba(0, 0, 0, 0.45);
+}
+
+.fusion-theme-light .fusion-workspace-dot.active {
+    background-color: rgba(0, 0, 0, 0.8);
+}
+
+/* ===== SYSTEM INDICATORS =====
+   GNOME's theme only styles these inside #panel, so restyle them here */
 .fusion-system-indicators {
-    padding: 0 8px;
-    spacing: 0px;
+    spacing: 2px;
 }
 
-.fusion-system-indicators StIcon {
-    icon-size: 18px;
-    margin: 0 6px;
-}
-
-.fusion-system-indicators .system-status-icon {
-    icon-size: 18px;
-    margin: 0 6px;
-}
-
-.fusion-system-indicators > * {
-    margin: 0 2px;
-}
-
-.fusion-system-indicators .popup-menu-boxpointer {
-    margin: 0 6px;
-}
-
-.fusion-system-indicators .system-menu-action,
-.fusion-system-indicators .icon-button,
-.fusion-system-indicators .quick-toggle-button,
-.fusion-system-indicators .g快速设置图标按钮,
-.fusion-system-indicators button {
-    border-radius: 8px;
+.fusion-system-indicators .panel-button {
+    color: #ffffff;
+    font-weight: bold;
+    font-feature-settings: "tnum";
+    border-radius: 99px;
+    border: none;
+    box-shadow: none;
+    padding: 0 10px;
+    margin: 4px 0;
+    -natural-hpadding: 10px;
+    -minimum-hpadding: 6px;
     transition-duration: 150ms;
 }
 
-.fusion-system-indicators .system-menu-action:hover,
-.fusion-system-indicators .icon-button:hover,
-.fusion-system-indicators .quick-toggle-button:hover,
-.fusion-system-indicators button:hover {
-    background-color: rgba(255, 255, 255, 0.15);
+.fusion-system-indicators .panel-button:hover,
+.fusion-system-indicators .panel-button:active,
+.fusion-system-indicators .panel-button:checked,
+.fusion-system-indicators .panel-button:focus {
+    background-color: rgba(255, 255, 255, 0.14);
+    box-shadow: none;
+}
+
+.fusion-system-indicators .system-status-icon {
+    icon-size: 16px;
+    padding: 0 3px;
+}
+
+.fusion-theme-light .fusion-system-indicators .panel-button {
+    color: #1d1d1f;
+}
+
+.fusion-theme-light .fusion-system-indicators .panel-button:hover,
+.fusion-theme-light .fusion-system-indicators .panel-button:active,
+.fusion-theme-light .fusion-system-indicators .panel-button:checked {
+    background-color: rgba(0, 0, 0, 0.08);
 }
 
 /* ===== TASKBAR SEPARATOR ===== */
 .fusion-taskbar-separator {
-    background-color: rgba(255, 255, 255, 0.15);
-    margin: 8px 6px;
     width: 1px;
+    height: 24px;
+    margin: 0 6px;
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.fusion-theme-light .fusion-taskbar-separator {
+    background-color: rgba(0, 0, 0, 0.14);
 }
 
 /* ===== DRAG & DROP ===== */
 .fusion-drag-placeholder {
-    background-color: rgba(53, 132, 228, 0.3);
-    border-radius: 8px;
-    border: 2px dashed rgba(53, 132, 228, 0.6);
+    background-color: rgba(255, 255, 255, 0.10);
+    border-radius: 10px;
 }
 
 /* ===== WINDOW PREVIEW ===== */
 .fusion-preview-popup {
-    background-color: rgba(30, 30, 30, 0.95);
-    border-radius: 12px;
+    background-color: rgba(30, 30, 32, 0.90);
+    color: #ffffff;
+    border-radius: 16px;
     padding: 8px;
-    spacing: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    spacing: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.fusion-preview-popup.fusion-theme-light {
+    background-color: rgba(248, 248, 250, 0.94);
+    color: #1d1d1f;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
 }
 
 .fusion-preview-thumbnail {
-    border-radius: 8px;
-    padding: 4px;
+    border-radius: 11px;
+    padding: 6px;
     transition-duration: 150ms;
 }
 
 .fusion-preview-thumbnail:hover {
-    background-color: rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.fusion-theme-light .fusion-preview-thumbnail:hover {
+    background-color: rgba(0, 0, 0, 0.05);
+}
+
+.fusion-preview-thumbnail.minimized .fusion-preview-clone-container {
+    opacity: 0.6;
 }
 
 .fusion-preview-thumb-box {
-    spacing: 4px;
+    spacing: 6px;
 }
 
 .fusion-preview-clone-container {
     border-radius: 6px;
-    background-color: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .fusion-preview-title-bar {
-    padding: 4px 8px;
-    spacing: 8px;
+    padding: 0 2px 0 4px;
+    spacing: 6px;
 }
 
 .fusion-preview-title {
-    color: rgba(255, 255, 255, 0.9);
-    font-size: 11px;
+    font-size: 12px;
+    font-weight: 500;
 }
 
 .fusion-preview-close {
-    border-radius: 50%;
-    padding: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    color: rgba(255, 255, 255, 0);
     transition-duration: 150ms;
 }
 
-.fusion-preview-close:hover {
-    background-color: rgba(224, 27, 36, 0.8);
+.fusion-preview-thumbnail:hover .fusion-preview-close {
+    color: rgba(255, 255, 255, 0.8);
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.fusion-theme-light .fusion-preview-thumbnail:hover .fusion-preview-close {
+    color: rgba(0, 0, 0, 0.7);
+    background-color: rgba(0, 0, 0, 0.08);
+}
+
+.fusion-preview-popup .fusion-preview-close:hover {
+    color: #ffffff;
+    background-color: #ff5f57;
 }
 
 /* ===== CONTEXT MENU ===== */
-.fusion-context-header .popup-menu-item {
-    font-weight: bold;
-    color: rgba(255, 255, 255, 0.7);
-    font-size: 12px;
+.fusion-context-menu .popup-menu-content {
+    border-radius: 12px;
+    padding: 5px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
 }
 
-.fusion-context-quit .popup-menu-item {
-    color: #e01b24;
+.fusion-context-menu .popup-menu-item {
+    border-radius: 7px;
+    padding: 6px 12px;
 }
 
-.fusion-context-quit .popup-menu-item:hover {
-    background-color: rgba(224, 27, 36, 0.2);
+.fusion-context-menu.fusion-theme-light .popup-menu-content {
+    background-color: rgba(248, 248, 250, 0.97);
+    color: #1d1d1f;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.fusion-context-menu.fusion-theme-light .popup-menu-item:hover,
+.fusion-context-menu.fusion-theme-light .popup-menu-item:focus {
+    background-color: rgba(0, 0, 0, 0.06);
+}
+
+.fusion-context-menu.fusion-theme-light .popup-separator-menu-item-separator {
+    background-color: rgba(0, 0, 0, 0.1);
+}
+
+.fusion-context-quit {
+    color: #ff453a;
+}
+
+.fusion-context-quit:hover,
+.fusion-context-quit:focus {
+    background-color: rgba(255, 69, 58, 0.15);
 }

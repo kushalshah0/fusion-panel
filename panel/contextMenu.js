@@ -1,160 +1,142 @@
 import St from 'gi://St';
-import Clutter from 'gi://Clutter';
-import Shell from 'gi://Shell';
-import GObject from 'gi://GObject';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
+import { themeClass } from '../utils/theme.js';
 
-export class AppContextMenu extends PopupMenu.PopupMenu {
-    constructor(sourceActor, app, settings) {
-        super(sourceActor, 0.5, St.Side.BOTTOM);
+// Open menus, so auto-hide can keep the panel visible while one is up
+const _openMenus = new Set();
 
+export function isAnyMenuOpen() {
+    return _openMenus.size > 0;
+}
+
+export class AppContextMenu {
+    constructor(sourceActor, app, settings, side = 'BOTTOM') {
+        this._source = sourceActor;
         this._app = app;
         this._settings = settings;
 
+        // Arrow points at the icon: menu opens away from the screen edge
+        let arrowSide = side === 'TOP' ? St.Side.TOP : St.Side.BOTTOM;
+        this.menu = new PopupMenu.PopupMenu(sourceActor, 0.5, arrowSide);
+        this.menu.actor.add_style_class_name('fusion-context-menu');
+        this.menu.actor.hide();
+        Main.uiGroup.add_child(this.menu.actor);
+
+        this._manager = new PopupMenu.PopupMenuManager(sourceActor);
+        this._manager.addMenu(this.menu);
+
+        this._openStateId = this.menu.connect('open-state-changed', (menu, open) => {
+            if (open) {
+                _openMenus.add(this);
+                sourceActor.add_style_pseudo_class('active');
+            } else {
+                _openMenus.delete(this);
+                sourceActor.remove_style_pseudo_class('active');
+            }
+        });
+    }
+
+    popup() {
+        this.menu.removeAll();
         this._buildMenu();
 
-        // Add to uiGroup so it renders above everything
-        Main.uiGroup.add_child(this.actor);
-        this.actor.hide();
+        ['fusion-theme-dark', 'fusion-theme-light', 'fusion-theme-graphite']
+            .forEach(c => this.menu.actor.remove_style_class_name(c));
+        this.menu.actor.add_style_class_name(themeClass());
+
+        this.menu.open();
     }
 
     _buildMenu() {
         let app = this._app;
         let appInfo = app.get_app_info();
-        let isFavorite = AppFavorites.getAppFavorites()
-            .getFavorites()
-            .some(fav => fav.get_id() === app.get_id());
-        let windows = app.get_windows();
+        let favorites = AppFavorites.getAppFavorites();
+        let isFavorite = favorites.isFavorite(app.get_id());
+        let windows = app.get_windows().filter(w => !w.skip_taskbar);
         let isRunning = windows.length > 0;
 
-        // ---- App Name (header) ----
-        let headerItem = new PopupMenu.PopupMenuItem(app.get_name(), {
-            reactive: false,
-            style_class: 'fusion-context-header',
-        });
-        this.addMenuItem(headerItem);
-
-        this.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        // ---- Open windows ----
+        if (windows.length > 1) {
+            let section = new PopupMenu.PopupMenuSection();
+            windows.forEach(win => {
+                let item = new PopupMenu.PopupMenuItem(win.get_title() || app.get_name());
+                item.add_style_class_name('fusion-context-window');
+                if (win.has_focus())
+                    item.setOrnament(PopupMenu.Ornament.DOT);
+                item.connect('activate', () => Main.activateWindow(win));
+                section.addMenuItem(item);
+            });
+            this.menu.addMenuItem(section);
+            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        }
 
         // ---- New Window ----
-        if (appInfo && appInfo.supports_uris() || isRunning || appInfo) {
-            let newWindowItem = new PopupMenu.PopupMenuItem('New Window');
-            newWindowItem.connect('activate', () => {
-                app.open_new_window(-1);
-            });
-            this.addMenuItem(newWindowItem);
-        }
+        this.menu.addAction('New Window', () => app.open_new_window(-1));
 
-        // ---- App Actions (custom desktop actions) ----
-        if (appInfo) {
-            let actions = appInfo.list_actions();
-            if (actions.length > 0) {
-                this.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
-                actions.forEach(action => {
-                    let actionName = appInfo.get_action_name(action);
-                    let actionItem = new PopupMenu.PopupMenuItem(actionName);
-                    actionItem.connect('activate', () => {
-                        appInfo.launch_action(action, null);
-                    });
-                    this.addMenuItem(actionItem);
+        // ---- App Actions (desktop file actions) ----
+        let actions = appInfo?.list_actions() ?? [];
+        if (actions.length > 0) {
+            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            actions.forEach(action => {
+                this.menu.addAction(appInfo.get_action_name(action), () => {
+                    app.launch_action(action, global.get_current_time(), -1);
                 });
-            }
+            });
         }
 
-        this.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-        // ---- Pin / Unpin ----
+        // ---- Keep in Dock ----
         if (isFavorite) {
-            let unpinItem = new PopupMenu.PopupMenuItem('Unpin from Panel');
-            unpinItem.connect('activate', () => {
-                AppFavorites.getAppFavorites().removeFavorite(app.get_id());
-            });
-            this.addMenuItem(unpinItem);
+            this.menu.addAction('Remove from Dock', () => favorites.removeFavorite(app.get_id()));
         } else {
-            let pinItem = new PopupMenu.PopupMenuItem('Pin to Panel');
-            pinItem.connect('activate', () => {
-                AppFavorites.getAppFavorites().addFavorite(app.get_id());
-            });
-            this.addMenuItem(pinItem);
+            this.menu.addAction('Keep in Dock', () => favorites.addFavorite(app.get_id()));
         }
 
         // ---- Window Management ----
         if (isRunning) {
-            this.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
-            // Show All Windows
             if (windows.length > 1) {
-                let showAllItem = new PopupMenu.PopupMenuItem(
-                    `Show All Windows (${windows.length})`
-                );
-                showAllItem.connect('activate', () => {
-                    windows.forEach(win => {
-                        Main.activateWindow(win);
-                    });
+                this.menu.addAction(`Show All Windows (${windows.length})`, () => {
+                    windows.forEach(win => Main.activateWindow(win));
                 });
-                this.addMenuItem(showAllItem);
             }
 
-            // Minimize All
-            let minimizeAllItem = new PopupMenu.PopupMenuItem('Minimize All Windows');
-            minimizeAllItem.connect('activate', () => {
-                windows.forEach(win => win.minimize());
-            });
-            this.addMenuItem(minimizeAllItem);
+            this.menu.addAction('Hide', () => windows.forEach(win => win.minimize()));
 
-            // Move to Workspace submenu
             let nWorkspaces = global.workspace_manager.get_n_workspaces();
             if (nWorkspaces > 1) {
                 let moveMenu = new PopupMenu.PopupSubMenuMenuItem('Move to Workspace');
-
                 for (let i = 0; i < nWorkspaces; i++) {
-                    let wsItem = new PopupMenu.PopupMenuItem(`Workspace ${i + 1}`);
                     let wsIndex = i;
-                    wsItem.connect('activate', () => {
-                        windows.forEach(win => {
-                            win.change_workspace_by_index(wsIndex, false);
-                        });
+                    moveMenu.menu.addAction(`Workspace ${i + 1}`, () => {
+                        windows.forEach(win => win.change_workspace_by_index(wsIndex, false));
                     });
-                    moveMenu.menu.addMenuItem(wsItem);
                 }
-
-                this.addMenuItem(moveMenu);
+                this.menu.addMenuItem(moveMenu);
             }
 
-            this.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-            // Close All / Quit
-            let closeItem = new PopupMenu.PopupMenuItem('Quit');
-            closeItem.connect('activate', () => {
-                app.request_quit();
-            });
-            closeItem.add_style_class_name('fusion-context-quit');
-            this.addMenuItem(closeItem);
+            let quitItem = this.menu.addAction('Quit', () => app.request_quit());
+            quitItem.add_style_class_name('fusion-context-quit');
         }
     }
 
-    showAt(x, y) {
-        this.open();
-
-        // Position the menu
-        let monitor = Main.layoutManager.primaryMonitor;
-        let menuWidth = this.actor.width;
-        let menuHeight = this.actor.height;
-
-        // Keep within screen bounds
-        if (x + menuWidth > monitor.x + monitor.width)
-            x = monitor.x + monitor.width - menuWidth;
-        if (y + menuHeight > monitor.y + monitor.height)
-            y = y - menuHeight;
-
-        this.actor.set_position(x, y);
+    close() {
+        this.menu?.close();
     }
 
     destroy() {
-        Main.uiGroup.remove_child(this.actor);
-        super.destroy();
+        if (!this.menu)
+            return;
+
+        _openMenus.delete(this);
+        this.menu.disconnect(this._openStateId);
+        this._manager.removeMenu(this.menu);
+        this.menu.destroy();
+        this.menu = null;
+        this._manager = null;
     }
 }

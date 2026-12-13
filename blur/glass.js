@@ -1,0 +1,214 @@
+import St from 'gi://St';
+import Clutter from 'gi://Clutter';
+import Shell from 'gi://Shell';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Background from 'resource:///org/gnome/shell/ui/background.js';
+import { RoundedCornersEffect } from './roundedCorners.js';
+
+const BLUR_KEYS = ['blur-enabled', 'blur-mode', 'blur-sigma', 'blur-brightness'];
+
+// GNOME 46 renamed the blur "sigma" property to "radius"
+let _radiusProp = null;
+function blurRadiusProp() {
+    if (_radiusProp === null) {
+        try {
+            new Shell.BlurEffect({ radius: 1 });
+            _radiusProp = 'radius';
+        } catch (e) {
+            _radiusProp = 'sigma';
+        }
+    }
+    return _radiusProp;
+}
+
+export function createBlurEffect(mode, radius, brightness) {
+    return new Shell.BlurEffect({
+        mode,
+        brightness,
+        [blurRadiusProp()]: radius,
+    });
+}
+
+/**
+ * A frosted-glass surface.
+ *
+ *   actor (BinLayout)
+ *   ├── glass    live background blur, or a blurred wallpaper clone masked to rounded corners
+ *   ├── surface  tint, hairline border and shadow (styled by CSS)
+ *   └── content  whatever the owner puts in it
+ *
+ * LIVE mode blurs everything behind the actor (windows included) on the GPU.
+ * STATIC mode only blurs the wallpaper, but is cheaper and keeps exact rounded corners.
+ */
+export class GlassSurface {
+    constructor(settings, { monitorIndex, styleClass = '', radius = 0 }) {
+        this._settings = settings;
+        this._monitorIndex = monitorIndex;
+        this._radius = radius;
+        this._surfaceStyle = '';
+        this._glass = null;
+        this._trackedActor = null;
+        this._trackIds = [];
+
+        this.actor = new St.Widget({
+            style_class: `fusion-glass ${styleClass}`.trim(),
+            layout_manager: new Clutter.BinLayout(),
+        });
+
+        this._surface = new St.Widget({
+            style_class: 'fusion-surface',
+            x_expand: true,
+            y_expand: true,
+        });
+        this.actor.add_child(this._surface);
+
+        this._allocationId = this.actor.connect('notify::allocation', () => this._syncClone());
+        this._settingsIds = this._settings.connectKeys(BLUR_KEYS, () => this._buildGlass());
+
+        this._buildGlass();
+        this._applySurfaceStyle();
+    }
+
+    setContent(child) {
+        this.actor.add_child(child);
+    }
+
+    setRadius(radius) {
+        this._radius = radius;
+        this._mask?.setRadius(radius);
+        this._applySurfaceStyle();
+    }
+
+    setSurfaceStyle(css) {
+        this._surfaceStyle = css;
+        this._applySurfaceStyle();
+    }
+
+    // The static clone has to follow the on-screen position of the top-level chrome actor
+    trackActor(actor) {
+        this._untrack();
+        this._trackedActor = actor;
+        this._trackIds = ['notify::allocation', 'notify::x', 'notify::y', 'notify::translation-y']
+            .map(sig => actor.connect(sig, () => this._syncClone()));
+        this._syncClone();
+    }
+
+    get mode() {
+        if (!this._settings.get('blur-enabled'))
+            return 'NONE';
+        return this._settings.get('blur-mode') === 'STATIC' ? 'STATIC' : 'LIVE';
+    }
+
+    _applySurfaceStyle() {
+        this._surface.set_style(`border-radius: ${this._radius}px; ${this._surfaceStyle}`);
+    }
+
+    _buildGlass() {
+        this._destroyGlass();
+
+        let mode = this.mode;
+        if (mode === 'NONE')
+            return;
+
+        let sigma = this._settings.get('blur-sigma');
+        let brightness = this._settings.get('blur-brightness');
+
+        if (mode === 'LIVE') {
+            this._glass = new St.Widget({ x_expand: true, y_expand: true });
+            this._glass.add_effect_with_name('fusion-blur',
+                createBlurEffect(Shell.BlurMode.BACKGROUND, sigma, brightness));
+        } else {
+            this._glass = new Clutter.Actor({
+                x_expand: true,
+                y_expand: true,
+                clip_to_allocation: true,
+            });
+            this._mask = new RoundedCornersEffect(this._radius);
+            this._glass.add_effect_with_name('fusion-corners', this._mask);
+
+            // Monitor-sized holder: the blur is computed once and cached, we only move it
+            this._holder = new Clutter.Actor();
+            this._holder.add_effect_with_name('fusion-blur',
+                createBlurEffect(Shell.BlurMode.ACTOR, sigma, brightness));
+            this._glass.add_child(this._holder);
+
+            this._attachBackground();
+        }
+
+        this.actor.insert_child_at_index(this._glass, 0);
+        this._glass.connect('notify::allocation', () => this._syncClone());
+        this._syncClone();
+    }
+
+    // Our own background manager: it follows wallpaper changes and isn't torn
+    // down when GNOME recreates the desktop backgrounds (startup, monitors-changed)
+    _attachBackground() {
+        this._bgManager = new Background.BackgroundManager({
+            container: this._holder,
+            monitorIndex: this._monitorIndex,
+            controlPosition: false,
+            vignette: false,
+        });
+    }
+
+    _syncClone() {
+        if (!this._holder || !this._glass || !this._trackedActor)
+            return;
+
+        let monitor = Main.layoutManager.monitors[this._monitorIndex];
+        if (!monitor)
+            return;
+
+        // Position of the glass on screen = tracked actor position + allocation offsets.
+        // (get_transformed_position() is stale or 0,0 before the glass is allocated.)
+        let x = 0, y = 0;
+        let actor = this._glass;
+        while (actor && actor !== this._trackedActor) {
+            let box = actor.get_allocation_box();
+            x += box.x1 + actor.translation_x;
+            y += box.y1 + actor.translation_y;
+            actor = actor.get_parent();
+        }
+        if (actor !== this._trackedActor)
+            return;
+
+        x += actor.x + actor.translation_x;
+        y += actor.y + actor.translation_y;
+
+        this._holder.set_size(monitor.width, monitor.height);
+        this._holder.set_position(Math.round(monitor.x - x), Math.round(monitor.y - y));
+    }
+
+    _destroyGlass() {
+        this._bgManager?.destroy();
+        this._bgManager = null;
+
+        this._glass?.destroy();
+        this._glass = null;
+        this._holder = null;
+        this._mask = null;
+    }
+
+    _untrack() {
+        if (this._trackedActor) {
+            this._trackIds.forEach(id => {
+                try { this._trackedActor.disconnect(id); } catch (e) {}
+            });
+        }
+        this._trackIds = [];
+        this._trackedActor = null;
+    }
+
+    destroy() {
+        this._settings.disconnectIds(this._settingsIds);
+        this._settingsIds = null;
+        this._untrack();
+        this._destroyGlass();
+
+        if (this.actor) {
+            this.actor.disconnect(this._allocationId);
+            this.actor.destroy();
+            this.actor = null;
+        }
+    }
+}

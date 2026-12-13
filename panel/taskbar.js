@@ -7,19 +7,20 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import { AppContextMenu } from './contextMenu.js';
 import { DragDropManager } from './dragDrop.js';
+import { Tooltip } from './tooltip.js';
 
 // ============================================
 // Individual App Icon Button
 // ============================================
-const AppIconButton = GObject.registerClass(
+export const AppIconButton = GObject.registerClass(
 class AppIconButton extends St.Button {
-    _init(app, settings, previewManager, badgeManager, animator) {
+    _init(app, settings, previewManager, badgeManager, animator, options) {
         super._init({
             style_class: 'fusion-app-button',
             reactive: true,
             can_focus: true,
             track_hover: true,
-            button_mask: St.ButtonMask.ONE | St.ButtonMask.THREE,
+            button_mask: St.ButtonMask.ONE | St.ButtonMask.TWO | St.ButtonMask.THREE,
         });
 
         this._app = app;
@@ -27,12 +28,13 @@ class AppIconButton extends St.Button {
         this._previewManager = previewManager;
         this._badgeManager = badgeManager;
         this._animator = animator;
+        this._side = options.side ?? 'BOTTOM';
+        this._monitorIndex = options.monitorIndex;
         this._contextMenu = null;
-        this._tooltip = null;
-        this._tooltipTimer = null;
+        this._tooltip = new Tooltip(this, () => this._app.get_name(), this._side);
 
-        let iconSize = settings.get('icon-size');
-        let iconMargin = settings.get('icon-margin');
+        let iconSize = options.iconSize ?? settings.get('icon-size');
+        this._iconSize = iconSize;
 
         // Main container
         this._mainBox = new St.BoxLayout({
@@ -43,20 +45,19 @@ class AppIconButton extends St.Button {
 
         // Icon container (for badge overlay)
         this._iconContainer = new St.Widget({
+            style_class: 'fusion-app-icon-container',
             width: iconSize + 4,
             height: iconSize + 4,
             x_align: Clutter.ActorAlign.CENTER,
         });
 
-        // App icon
         this._icon = app.create_icon_texture(iconSize);
         this._icon.set_position(2, 2);
         this._iconContainer.add_child(this._icon);
 
-        // Badge
         if (badgeManager && settings.get('show-app-badges')) {
             this._badgeWidget = badgeManager.createBadgeWidget(app.get_id());
-            this._badgeWidget.set_position(iconSize - 6, -4);
+            this._badgeWidget.set_position(iconSize - 8, -2);
             this._iconContainer.add_child(this._badgeWidget);
         }
 
@@ -65,51 +66,61 @@ class AppIconButton extends St.Button {
         // Running indicator
         this._indicator = new St.Widget({
             style_class: 'fusion-app-indicator',
-            width: 6,
-            height: 3,
             x_align: Clutter.ActorAlign.CENTER,
         });
         this._mainBox.add_child(this._indicator);
 
         this.set_child(this._mainBox);
+        this.set_style(`margin: 0 ${settings.get('icon-margin')}px;`);
 
-        // Set margins
-        this.set_style(`margin: 0 ${iconMargin}px;`);
-
-        // Update state
         this.updateRunningState();
 
         // === Event Handlers ===
-
-        // Left click
-        this.connect('clicked', this._onClick.bind(this));
-
-        // Right click (button-press-event for right click)
-        this.connect('button-press-event', (actor, event) => {
-            if (event.get_button() === 3) {  // Right click
-                this._onRightClick(event);
-                return Clutter.EVENT_STOP;
-            }
-            return Clutter.EVENT_PROPAGATE;
-        });
-
-        // Hover (for preview + tooltip)
+        this.connect('clicked', (actor, button) => this._onClicked(button));
         this.connect('notify::hover', this._onHoverChanged.bind(this));
-
-        // Scroll to cycle windows
         this.connect('scroll-event', this._onScroll.bind(this));
+        this.connect('destroy', this._onDestroy.bind(this));
+
+        this._windowsChangedId = app.connect('windows-changed',
+            () => this.updateRunningState());
     }
 
-    _onClick() {
-        let windows = this._app.get_windows();
+    get app() {
+        return this._app;
+    }
+
+    get icon() {
+        return this._icon;
+    }
+
+    _onClicked(button) {
+        if (button === Clutter.BUTTON_SECONDARY) {
+            this._openContextMenu();
+            return;
+        }
+
+        this._tooltip.hide();
+
+        // Middle click always opens a new window
+        if (button === Clutter.BUTTON_MIDDLE) {
+            this._launchNew();
+            return;
+        }
+
+        this._activate();
+    }
+
+    _launchNew() {
+        this._app.open_new_window(-1);
+        this._animator?.animateBounce(this);
+    }
+
+    _activate() {
+        let windows = this._getWindows();
         let action = this._settings.get('click-action');
 
         if (windows.length === 0) {
-            // Launch with bounce animation
-            this._app.open_new_window(-1);
-            if (this._animator) {
-                this._animator.animateBounce(this);
-            }
+            this._launchNew();
             return;
         }
 
@@ -118,19 +129,16 @@ class AppIconButton extends St.Button {
                 let focusedWindow = global.display.get_focus_window();
                 if (focusedWindow && windows.includes(focusedWindow)) {
                     if (windows.length > 1) {
-                        // Cycle to next window
                         let idx = windows.indexOf(focusedWindow);
-                        let next = (idx + 1) % windows.length;
-                        Main.activateWindow(windows[next]);
+                        Main.activateWindow(windows[(idx + 1) % windows.length]);
                     } else {
                         focusedWindow.minimize();
                     }
                 } else {
-                    // Focus the most recent window
-                    let recentWindow = windows.sort((a, b) =>
-                        b.get_user_time() - a.get_user_time()
-                    )[0];
-                    Main.activateWindow(recentWindow);
+                    // Most recently used first
+                    let recent = [...windows].sort((a, b) =>
+                        b.get_user_time() - a.get_user_time())[0];
+                    Main.activateWindow(recent);
                 }
                 break;
             }
@@ -138,86 +146,60 @@ class AppIconButton extends St.Button {
             case 'CYCLE': {
                 let focused = global.display.get_focus_window();
                 let currentIdx = windows.indexOf(focused);
-                let nextIdx = (currentIdx + 1) % windows.length;
-                Main.activateWindow(windows[nextIdx]);
+                Main.activateWindow(windows[(currentIdx + 1) % windows.length]);
                 break;
             }
 
-            case 'PREVIEW': {
-                if (this._previewManager) {
-                    this._previewManager.showPreview(this._app, this);
-                }
+            case 'PREVIEW':
+                this._previewManager?.showPreview(this._app, this, { immediate: true });
                 break;
-            }
 
             case 'LAUNCH':
-                this._app.open_new_window(-1);
-                if (this._animator) {
-                    this._animator.animateBounce(this);
-                }
+                this._launchNew();
                 break;
 
             default:
                 Main.activateWindow(windows[0]);
         }
 
-        // Hide preview when clicking
-        if (this._previewManager &&
-            this._settings.get('click-action') !== 'PREVIEW') {
-            this._previewManager.hidePreview();
-        }
+        if (action !== 'PREVIEW')
+            this._previewManager?.hidePreview();
 
-        // Clear badge on interaction
-        if (this._badgeManager) {
-            this._badgeManager.clearBadge(this._app.get_id());
-        }
+        this._badgeManager?.clearBadge(this._app.get_id());
     }
 
-    _onRightClick(event) {
+    _openContextMenu() {
         if (!this._settings.get('show-context-menu')) return;
 
-        // Destroy existing menu
-        if (this._contextMenu) {
-            this._contextMenu.destroy();
-            this._contextMenu = null;
-        }
+        this._tooltip.hide();
+        this._previewManager?.hidePreview();
 
-        this._contextMenu = new AppContextMenu(this, this._app, this._settings);
+        if (!this._contextMenu)
+            this._contextMenu = new AppContextMenu(this, this._app, this._settings, this._side);
 
-        let [x, y] = event.get_coords();
-        this._contextMenu.showAt(x, y);
+        this._contextMenu.popup();
     }
 
     _onHoverChanged() {
         if (this.hover) {
-            // Show preview after delay
-            if (this._previewManager) {
-                this._previewManager.showPreview(this._app, this);
-            }
-
-            // Show tooltip (if no preview or no windows)
-            let windows = this._app.get_windows();
-            if (windows.length === 0 ||
-                !this._settings.get('show-window-previews')) {
-                this._showTooltip();
-            }
+            let hasWindows = this._getWindows().length > 0;
+            if (hasWindows && this._settings.get('show-window-previews'))
+                this._previewManager?.showPreview(this._app, this);
+            else
+                this._tooltip.show();
         } else {
-            // Schedule hide preview
-            if (this._previewManager) {
-                this._previewManager.scheduleHide();
-            }
-
-            this._hideTooltip();
+            this._previewManager?.scheduleHide();
+            this._tooltip.hide();
         }
     }
 
     _onScroll(actor, event) {
-        let windows = this._app.get_windows();
+        let windows = this._getWindows();
         if (windows.length <= 1) return Clutter.EVENT_PROPAGATE;
 
         let direction = event.get_scroll_direction();
         let focused = global.display.get_focus_window();
-        let currentIdx = windows.indexOf(focused);
+        let currentIdx = Math.max(windows.indexOf(focused), 0);
 
         let nextIdx;
         if (direction === Clutter.ScrollDirection.UP ||
@@ -234,103 +216,36 @@ class AppIconButton extends St.Button {
         return Clutter.EVENT_STOP;
     }
 
-    _showTooltip() {
-        this._cancelTooltipTimer();
-
-        this._tooltipTimer = GLib.timeout_add(
-            GLib.PRIORITY_DEFAULT,
-            500,
-            () => {
-                this._tooltipTimer = null;
-
-                if (!this.hover) return GLib.SOURCE_REMOVE;
-
-                this._tooltip = new St.Label({
-                    style_class: 'fusion-tooltip',
-                    text: this._app.get_name(),
-                });
-
-                Main.uiGroup.add_child(this._tooltip);
-
-                let [x, y] = this.get_transformed_position();
-                let [w, h] = this.get_transformed_size();
-                let panelPosition = this._settings.get('panel-position');
-
-                let tooltipX = x + (w - this._tooltip.width) / 2;
-                let tooltipY;
-
-                if (panelPosition === 'BOTTOM') {
-                    tooltipY = y - this._tooltip.height - 8;
-                } else {
-                    tooltipY = y + h + 8;
-                }
-
-                this._tooltip.set_position(tooltipX, tooltipY);
-
-                return GLib.SOURCE_REMOVE;
-            }
-        );
-    }
-
-    _hideTooltip() {
-        this._cancelTooltipTimer();
-
-        if (this._tooltip) {
-            Main.uiGroup.remove_child(this._tooltip);
-            this._tooltip.destroy();
-            this._tooltip = null;
-        }
-    }
-
-    _cancelTooltipTimer() {
-        if (this._tooltipTimer) {
-            GLib.source_remove(this._tooltipTimer);
-            this._tooltipTimer = null;
-        }
+    // Windows of this app that belong on this taskbar
+    _getWindows() {
+        return filterWindows(this._app, this._settings, this._monitorIndex);
     }
 
     updateRunningState() {
-        let windows = this._app.get_windows();
-        let isRunning = windows.length > 0;
-        let isFocused = false;
-        let windowCount = windows.length;
+        let windows = this._getWindows();
+        let count = windows.length;
+        let focusedWindow = global.display.get_focus_window();
+        let isFocused = count > 0 && focusedWindow && windows.includes(focusedWindow);
 
-        if (isRunning) {
-            let focusedWindow = global.display.get_focus_window();
-            isFocused = focusedWindow && windows.includes(focusedWindow);
-        }
+        this._indicator.visible = count > 0;
+        this._setClass('running', count > 0);
+        this._setClass('focused', isFocused);
+        this._setClass('multi-window', count > 1);
+    }
 
-        // Running indicator
-        if (isRunning) {
-            this._indicator.show();
-            this.add_style_class_name('running');
-
-            // Multiple windows — wider indicator
-            if (windowCount > 1) {
-                this._indicator.add_style_class_name('multi-window');
-                this._indicator.width = Math.min(6 * windowCount, 24);
-            } else {
-                this._indicator.remove_style_class_name('multi-window');
-                this._indicator.width = 6;
-            }
+    _setClass(name, enabled) {
+        if (enabled) {
+            this.add_style_class_name(name);
+            this._indicator.add_style_class_name(name);
         } else {
-            this._indicator.hide();
-            this.remove_style_class_name('running');
-            this._indicator.remove_style_class_name('multi-window');
-        }
-
-        // Focus state
-        if (isFocused) {
-            this.add_style_class_name('focused');
-        } else {
-            this.remove_style_class_name('focused');
+            this.remove_style_class_name(name);
+            this._indicator.remove_style_class_name(name);
         }
     }
 
     // For drag and drop
     getDragActor() {
-        let iconSize = this._settings.get('icon-size');
-        return this._app.create_icon_texture(iconSize);
+        return this._app.create_icon_texture(this._iconSize);
     }
 
     getDragActorSource() {
@@ -341,30 +256,54 @@ class AppIconButton extends St.Button {
         return this._app;
     }
 
-    destroy() {
-        this._hideTooltip();
-        this._cancelTooltipTimer();
-
-        if (this._contextMenu) {
-            this._contextMenu.destroy();
-            this._contextMenu = null;
+    _onDestroy() {
+        if (this._windowsChangedId) {
+            this._app.disconnect(this._windowsChangedId);
+            this._windowsChangedId = 0;
         }
 
-        super.destroy();
+        this._tooltip?.destroy();
+        this._tooltip = null;
+
+        if (this._badgeWidget) {
+            this._badgeManager?.releaseBadgeWidget(this._badgeWidget);
+            this._badgeWidget = null;
+        }
+
+        this._contextMenu?.destroy();
+        this._contextMenu = null;
     }
 });
+
+// Windows of an app that should count on a given taskbar
+export function filterWindows(app, settings, monitorIndex) {
+    let windows = app.get_windows().filter(w => !w.skip_taskbar);
+
+    if (settings.get('isolate-workspaces')) {
+        let ws = global.workspace_manager.get_active_workspace();
+        windows = windows.filter(w => w.get_workspace() === ws || w.is_on_all_workspaces());
+    }
+
+    if (settings.get('isolate-monitors') && monitorIndex !== undefined)
+        windows = windows.filter(w => w.get_monitor() === monitorIndex);
+
+    return windows;
+}
 
 
 // ============================================
 // Main Taskbar
 // ============================================
 export class Taskbar {
-    constructor(settings, previewManager, badgeManager, animator) {
+    constructor(settings, previewManager, badgeManager, animator, options = {}) {
         this._settings = settings;
         this._previewManager = previewManager;
         this._badgeManager = badgeManager;
         this._animator = animator;
+        this._options = options;
         this._appButtons = new Map();
+        this._runningOrder = [];
+        this._refreshId = 0;
         this._dragDropManager = null;
 
         this.actor = new St.BoxLayout({
@@ -373,151 +312,162 @@ export class Taskbar {
             x_align: Clutter.ActorAlign.START,
         });
 
-        // Build taskbar
+        this._separator = new St.Widget({
+            style_class: 'fusion-taskbar-separator',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+
+        if (this._settings.get('enable-drag-drop'))
+            this._dragDropManager = new DragDropManager(this, this._settings);
+
         this._refresh();
 
-        // Setup drag and drop
-        if (this._settings.get('enable-drag-drop')) {
-            this._dragDropManager = new DragDropManager(this, this._settings);
-        }
+        let appSystem = Shell.AppSystem.get_default();
+        let favorites = AppFavorites.getAppFavorites();
 
-        // Connect signals
-        this._signals = [];
-
-        this._signals.push({
-            source: AppFavorites.getAppFavorites(),
-            id: AppFavorites.getAppFavorites().connect(
-                'changed', this._refresh.bind(this)
-            ),
-        });
-
-        this._signals.push({
-            source: Shell.AppSystem.get_default(),
-            id: Shell.AppSystem.get_default().connect(
-                'app-state-changed', this._onAppStateChanged.bind(this)
-            ),
-        });
-
-        this._signals.push({
-            source: global.display,
-            id: global.display.connect(
-                'notify::focus-window', this._updateFocusState.bind(this)
-            ),
-        });
-
-        this._signals.push({
-            source: global.workspace_manager,
-            id: global.workspace_manager.connect(
-                'workspace-switched', () => {
-                    if (this._settings.get('isolate-workspaces'))
-                        this._refresh();
-                    else
-                        this._updateFocusState();
-                }
-            ),
-        });
+        this._signals = [
+            [favorites, favorites.connect('changed', () => this._queueRefresh())],
+            [appSystem, appSystem.connect('app-state-changed', () => this._queueRefresh())],
+            [global.display, global.display.connect('notify::focus-window',
+                () => this._updateAllStates())],
+            [global.display, global.display.connect('window-entered-monitor',
+                () => this._queueRefresh())],
+            [global.workspace_manager, global.workspace_manager.connect('workspace-switched',
+                () => this._queueRefresh())],
+        ];
 
         this._settingsSignals = [
-            this._settings.connect('show-favorites', () => this._refresh()),
-            this._settings.connect('show-running-apps', () => this._refresh()),
-            this._settings.connect('isolate-workspaces', () => this._refresh()),
-            this._settings.connect('icon-size', () => this._refresh()),
-            this._settings.connect('icon-margin', () => this._refresh()),
+            ...this._settings.connectKeys(
+                ['show-favorites', 'show-running-apps', 'isolate-workspaces', 'isolate-monitors'],
+                () => this._queueRefresh()),
+            // Size changes need fresh icons
+            ...this._settings.connectKeys(
+                ['icon-size', 'icon-margin', 'show-app-badges'],
+                () => this._rebuild()),
         ];
     }
 
-    _refresh() {
-        this.actor.destroy_all_children();
-        this._appButtons.clear();
-
-        let showFavorites = this._settings.get('show-favorites');
-        let showRunning = this._settings.get('show-running-apps');
-
-        // Favorites
-        if (showFavorites) {
-            let favorites = AppFavorites.getAppFavorites().getFavorites();
-            favorites.forEach(app => {
-                this._addAppButton(app);
-            });
-        }
-
-        // Running apps
-        if (showRunning) {
-            let runningApps = this._getRunningApps();
-            runningApps.forEach(app => {
-                if (!this._appButtons.has(app.get_id())) {
-                    this._addAppButton(app);
-                }
-            });
-        }
-
-        // Update all states
-        this._appButtons.forEach(btn => btn.updateRunningState());
+    get buttons() {
+        return [...this._appButtons.values()];
     }
 
-    _getRunningApps() {
-        let apps = Shell.AppSystem.get_default().get_running();
+    // Coalesce bursts of signals (an app start emits several) into one update
+    _queueRefresh() {
+        if (this._refreshId)
+            return;
 
-        if (this._settings.get('isolate-workspaces')) {
-            let activeWs = global.workspace_manager.get_active_workspace();
-            apps = apps.filter(app =>
-                app.get_windows().some(win => win.get_workspace() === activeWs)
-            );
-        }
-
-        // Sort by most recently used
-        apps.sort((a, b) => {
-            let aWins = a.get_windows();
-            let bWins = b.get_windows();
-            let aTime = aWins.length > 0 ? aWins[0].get_user_time() : 0;
-            let bTime = bWins.length > 0 ? bWins[0].get_user_time() : 0;
-            return bTime - aTime;
+        this._refreshId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._refreshId = 0;
+            this._refresh();
+            return GLib.SOURCE_REMOVE;
         });
-
-        return apps;
     }
 
-    _addAppButton(app) {
-        let button = new AppIconButton(
-            app,
-            this._settings,
-            this._previewManager,
-            this._badgeManager,
-            this._animator
-        );
-
-        this.actor.add_child(button);
-        this._appButtons.set(app.get_id(), button);
-
-        // Make draggable
-        if (this._dragDropManager) {
-            this._dragDropManager.makeDraggable(button);
-        }
+    _rebuild() {
+        this._appButtons.forEach(btn => btn.destroy());
+        this._appButtons.clear();
+        this._refresh();
     }
 
-    _onAppStateChanged(appSystem, app) {
-        let state = app.get_state();
+    _refresh() {
+        if (!this.actor)
+            return;
 
-        if (state === Shell.AppState.RUNNING) {
-            if (!this._appButtons.has(app.get_id()) &&
-                this._settings.get('show-running-apps')) {
-                this._refresh();  // Refresh to include separator logic
-            }
-        } else if (state === Shell.AppState.STOPPED) {
-            let isFavorite = AppFavorites.getAppFavorites()
-                .getFavorites()
-                .some(fav => fav.get_id() === app.get_id());
+        let favorites = this._settings.get('show-favorites')
+            ? AppFavorites.getAppFavorites().getFavorites()
+            : [];
+        let favoriteIds = new Set(favorites.map(app => app.get_id()));
 
-            if (!isFavorite) {
-                this._refresh();  // Refresh to remove and update separator
+        let running = this._settings.get('show-running-apps')
+            ? this._getRunningApps().filter(app => !favoriteIds.has(app.get_id()))
+            : [];
+
+        let wanted = new Set([...favorites, ...running].map(app => app.get_id()));
+
+        // Remove buttons that are no longer wanted
+        for (let [id, button] of this._appButtons) {
+            if (!wanted.has(id)) {
+                this._appButtons.delete(id);
+                this._removeButton(button);
             }
         }
+
+        // Add new buttons and put everything in order, without recreating existing ones
+        let previous = null;
+        let place = actor => {
+            if (actor.get_parent() !== this.actor)
+                this.actor.add_child(actor);
+
+            if (previous)
+                this.actor.set_child_above_sibling(actor, previous);
+            else
+                this.actor.set_child_below_sibling(actor, null);
+            previous = actor;
+        };
+
+        favorites.forEach(app => place(this._getOrCreateButton(app)));
+
+        if (favorites.length > 0 && running.length > 0) {
+            place(this._separator);
+        } else if (this._separator.get_parent()) {
+            this.actor.remove_child(this._separator);
+        }
+
+        running.forEach(app => place(this._getOrCreateButton(app)));
 
         this._updateAllStates();
+        this._onRefreshed();
     }
 
-    _updateFocusState() {
-        this._appButtons.forEach(btn => btn.updateRunningState());
+    _getOrCreateButton(app) {
+        let id = app.get_id();
+        let button = this._appButtons.get(id);
+
+        if (!button) {
+            button = new AppIconButton(
+                app,
+                this._settings,
+                this._previewManager,
+                this._badgeManager,
+                this._animator,
+                this._options
+            );
+            this._appButtons.set(id, button);
+            this._dragDropManager?.makeDraggable(button);
+            this._onButtonAdded(button);
+        }
+
+        return button;
+    }
+
+    // Hooks for the dock / animations
+    _onButtonAdded(_button) {}
+
+    _onRefreshed() {}
+
+    _removeButton(button) {
+        button.destroy();
+    }
+
+    // Running apps in a stable, launch-based order so icons don't jump around
+    _getRunningApps() {
+        let running = Shell.AppSystem.get_default().get_running();
+        let runningIds = new Set(running.map(app => app.get_id()));
+
+        this._runningOrder = this._runningOrder.filter(id => runningIds.has(id));
+
+        let firstSeen = app => Math.min(
+            ...app.get_windows().map(w => w.get_stable_sequence()), Number.MAX_SAFE_INTEGER);
+
+        running
+            .filter(app => !this._runningOrder.includes(app.get_id()))
+            .sort((a, b) => firstSeen(a) - firstSeen(b))
+            .forEach(app => this._runningOrder.push(app.get_id()));
+
+        return running
+            .filter(app => filterWindows(app, this._settings, this._options.monitorIndex).length > 0)
+            .sort((a, b) =>
+                this._runningOrder.indexOf(a.get_id()) - this._runningOrder.indexOf(b.get_id()));
     }
 
     _updateAllStates() {
@@ -525,24 +475,28 @@ export class Taskbar {
     }
 
     destroy() {
-        this._signals?.forEach(({ source, id }) => {
+        if (this._refreshId) {
+            GLib.source_remove(this._refreshId);
+            this._refreshId = 0;
+        }
+
+        this._signals?.forEach(([source, id]) => {
             try { source.disconnect(id); } catch (e) {}
         });
         this._signals = null;
 
-        this._settingsSignals?.forEach(id => {
-            try { this._settings.disconnect(id); } catch (e) {}
-        });
+        this._settings.disconnectIds(this._settingsSignals);
         this._settingsSignals = null;
 
         this._dragDropManager?.destroy();
         this._dragDropManager = null;
 
-        this._appButtons?.forEach(btn => btn.destroy());
         this._appButtons?.clear();
         this._appButtons = null;
 
+        this._separator?.destroy();
         this.actor?.destroy();
         this.actor = null;
+        this._separator = null;
     }
 }
