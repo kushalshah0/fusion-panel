@@ -5,6 +5,7 @@ import GObject from 'gi://GObject';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import { RoundedCornersEffect } from './roundedCorners.js';
+import { currentTheme, onThemeChanged, themeTint } from '../utils/theme.js';
 
 // The static glass holds a monitor-sized wallpaper clone. Its size must not leak
 // into the preferred size of content-sized parents (the dock), or the dock would
@@ -87,10 +88,14 @@ export class GlassSurface {
         this.actor.add_child(this._surface);
 
         this._allocationId = this.actor.connect('notify::allocation', () => this._syncClone());
-        this._settingsIds = this._settings.connectKeys(BLUR_KEYS, () => {
-            this._buildGlass();
-            this._applySurfaceStyle();
-        });
+        this._settingsIds = [
+            ...this._settings.connectKeys(BLUR_KEYS, () => {
+                this._buildGlass();
+                this._applySurfaceStyle();
+            }),
+            ...this._settings.connectKeys(['glass-opacity'], () => this._applySurfaceStyle()),
+        ];
+        this._stopThemeTracking = onThemeChanged(() => this._applySurfaceStyle());
 
         this._buildGlass();
         this._applySurfaceStyle();
@@ -126,8 +131,25 @@ export class GlassSurface {
         return this._settings.get('blur-mode') === 'STATIC' ? 'STATIC' : 'LIVE';
     }
 
+    // Tint = theme colour at the user's glass opacity (an explicit colour wins).
+    // Without blur the tint gets more opaque so text stays readable.
+    _tintStyle() {
+        if (this._surfaceStyle)
+            return this._surfaceStyle;
+
+        let theme = currentTheme();
+        let [r, g, b] = themeTint(theme);
+        let alpha = this._settings.get('glass-opacity');
+        if (theme === 'light')
+            alpha = Math.min(alpha + 0.2, 1);
+        if (this.mode === 'NONE')
+            alpha = Math.max(alpha, 0.85);
+
+        return `background-color: rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)});`;
+    }
+
     _applySurfaceStyle() {
-        this._surface.set_style(`border-radius: ${this._radius}px; ${this._surfaceStyle}`);
+        this._surface.set_style(`border-radius: ${this._radius}px; ${this._tintStyle()}`);
 
         let dim = this.mode === 'NONE' ? 0 : 1 - this._settings.get('blur-brightness');
         this._dim.visible = dim > 0.005;
@@ -235,6 +257,8 @@ export class GlassSurface {
     destroy() {
         this._settings.disconnectIds(this._settingsIds);
         this._settingsIds = null;
+        this._stopThemeTracking?.();
+        this._stopThemeTracking = null;
         this._untrack();
         this._destroyGlass();
 

@@ -114,9 +114,6 @@ export class DragDropManager {
             favorites.addFavoriteAtPos(app.get_id(), placeholderIndex);
         }
 
-        // Save custom order
-        this._saveIconOrder();
-
         return true;
     }
 
@@ -136,24 +133,6 @@ export class DragDropManager {
             this._dragPlaceholder.destroy();
             this._dragPlaceholder = null;
         }
-    }
-
-    _saveIconOrder() {
-        let taskbarActor = this._taskbar.actor;
-        let children = taskbarActor.get_children();
-        let order = [];
-
-        children.forEach(child => {
-            if (child._app) {
-                order.push(child._app.get_id());
-            }
-        });
-
-        this._settings.set('icon-order', order);
-    }
-
-    getCustomOrder() {
-        return this._settings.get('icon-order') || [];
     }
 
     destroy() {

@@ -67,7 +67,6 @@ fusion-panel@kushalshah0/
 │   ├── dockItem.js            # Non-app dock icons (Applications button, ...)
 │   ├── magnifier.js           # Dock magnification
 │   ├── taskbar.js             # App icons, favorites, running apps, DnD, badges
-│   ├── clock.js               # Clock widget with format support
 │   ├── systemIndicators.js    # System tray reparenting
 │   ├── workspaceIndicator.js  # Workspace dots/numbers
 │   ├── windowPreview.js       # Thumbnail previews on hover
@@ -130,9 +129,7 @@ fusion-panel@kushalshah0/
 
 ### Clock
 
-- Configurable position (LEFT, CENTER, RIGHT)
-- Custom time format (strftime format)
-- Optional date display
+Uses GNOME's own clock and calendar menu (format follows GNOME's Date & Time settings).
 
 ### Workspace Indicator
 
@@ -158,6 +155,8 @@ fusion-panel@kushalshah0/
 ## Settings
 
 All settings are stored in GSettings and can be configured via the Preferences window or dconf/gsettings commands.
+The Preferences window has a live preview, one-click presets (macOS Dock, Floating Panel, Classic Panel),
+and export/import/reset of all settings.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
@@ -175,6 +174,7 @@ All settings are stored in GSettings and can be configured via the Preferences w
 | `panel-border-radius` | int | 0 | Corner radius in pixels |
 | `panel-bg-color` | string | "" | Background color (empty = theme tint) |
 | `theme` | string | "AUTO" | AUTO, DARK, LIGHT or GRAPHITE |
+| `glass-opacity` | double | 0.35 | Tint opacity over the blur |
 | `blur-enabled` | boolean | true | Enable blur |
 | `blur-mode` | string | "LIVE" | LIVE (windows too) or STATIC (wallpaper only) |
 | `blur-sigma` | int | 30 | Blur intensity |
@@ -193,9 +193,6 @@ All settings are stored in GSettings and can be configured via the Preferences w
 | `preview-delay` | int | 300 | Delay before showing preview (ms) |
 | `enable-drag-drop` | boolean | true | Enable drag and drop |
 | `enable-badges` | boolean | true | Show notification badges |
-| `clock-position` | string | "CENTER" | Clock position |
-| `clock-format` | string | "%H:%M" | Time format |
-| `show-date` | boolean | true | Show date |
 | `show-workspace-indicator` | boolean | true | Show workspace dots |
 
 ## Architecture

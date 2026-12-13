@@ -88,11 +88,6 @@
       <summary>Show panel on all monitors</summary>
     </key>
 
-    <key name="primary-monitor-only-favorites" type="b">
-      <default>false</default>
-      <summary>Show favorites only on primary monitor</summary>
-    </key>
-
     <!-- ===== Auto-Hide ===== -->
     <key name="auto-hide" type="b">
       <default>false</default>
@@ -102,11 +97,6 @@
     <key name="auto-hide-delay" type="i">
       <default>1000</default>
       <summary>Delay before hiding (ms)</summary>
-    </key>
-
-    <key name="auto-hide-animation-duration" type="i">
-      <default>200</default>
-      <summary>Hide/show animation duration (ms)</summary>
     </key>
 
     <key name="show-panel-on-overview" type="b">
@@ -129,6 +119,12 @@
       </choices>
       <default>'AUTO'</default>
       <summary>Theme: AUTO follows the system light/dark style</summary>
+    </key>
+
+    <key name="glass-opacity" type="d">
+      <range min="0.0" max="1.0"/>
+      <default>0.35</default>
+      <summary>Glass tint opacity (higher = less see-through)</summary>
     </key>
 
     <!-- ===== Blur Settings ===== -->
@@ -231,22 +227,6 @@
       <summary>Show right-click context menu</summary>
     </key>
 
-    <!-- ===== Clock Settings ===== -->
-    <key name="clock-position" type="s">
-      <default>'CENTER'</default>
-      <summary>Clock position</summary>
-    </key>
-
-    <key name="clock-format" type="s">
-      <default>'%H:%M'</default>
-      <summary>Clock format</summary>
-    </key>
-
-    <key name="show-date" type="b">
-      <default>true</default>
-      <summary>Show date with clock</summary>
-    </key>
-
     <!-- ===== Workspace Indicator ===== -->
     <key name="show-workspace-indicator" type="b">
       <default>true</default>
@@ -262,12 +242,6 @@
     <key name="animation-duration" type="i">
       <default>250</default>
       <summary>Animation duration in ms</summary>
-    </key>
-
-    <!-- ===== Saved icon order for drag-drop ===== -->
-    <key name="icon-order" type="as">
-      <default>[]</default>
-      <summary>Custom icon order from drag and drop</summary>
     </key>
 
   </schema>

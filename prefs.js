@@ -1,21 +1,72 @@
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Cairo from 'cairo';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+// One-click looks; every other key keeps its current value
+const PRESETS = {
+    macos: {
+        title: 'macOS Dock',
+        subtitle: 'Top bar and a floating, magnifying glass dock',
+        values: {
+            'layout-mode': 'DOCK', 'blur-enabled': true, 'blur-mode': 'LIVE',
+            'dock-icon-size': 48, 'dock-magnification': 1.6, 'dock-margin': 8,
+            'dock-border-radius': 20, 'glass-opacity': 0.35, 'theme': 'AUTO',
+        },
+    },
+    floating: {
+        title: 'Floating Panel',
+        subtitle: 'One rounded bar that floats above the bottom edge',
+        values: {
+            'layout-mode': 'PANEL', 'panel-position': 'BOTTOM', 'panel-margin': 8,
+            'panel-border-radius': 16, 'panel-height': 52, 'icon-size': 32,
+            'blur-enabled': true, 'blur-mode': 'LIVE', 'panel-bg-color': '',
+        },
+    },
+    classic: {
+        title: 'Classic Panel',
+        subtitle: 'Full-width bar along the bottom edge',
+        values: {
+            'layout-mode': 'PANEL', 'panel-position': 'BOTTOM', 'panel-margin': 0,
+            'panel-border-radius': 0, 'panel-height': 44, 'icon-size': 28,
+            'panel-bg-color': '',
+        },
+    },
+};
+
+const TINTS = {
+    dark: [28, 28, 30],
+    light: [246, 246, 248],
+    graphite: [58, 58, 62],
+};
 
 export default class FusionPanelPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         let settings = this.getSettings();
+        this._settings = settings;
+        window._settings = settings;
 
-        // ==========================================
-        // PAGE 1: PANEL
-        // ==========================================
-        let panelPage = new Adw.PreferencesPage({
-            title: 'Panel',
-            icon_name: 'view-app-grid-symbolic',
+        window.add(this._appearancePage(settings, window));
+        window.add(this._dockPage(settings));
+        window.add(this._panelPage(settings));
+        window.add(this._appsPage(settings));
+        window.add(this._behaviorPage(settings));
+        window.add(this._aboutPage(settings, window));
+
+        window.set_default_size(680, 780);
+    }
+
+    // ==========================================
+    // APPEARANCE
+    // ==========================================
+    _appearancePage(settings, window) {
+        let page = new Adw.PreferencesPage({
+            title: 'Appearance',
+            icon_name: 'applications-graphics-symbolic',
         });
 
-        // --- Conflicting extensions ---
         let conflicts = this._findConflicts();
         if (conflicts.length > 0) {
             let warnGroup = new Adw.PreferencesGroup();
@@ -26,346 +77,478 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             row.add_prefix(new Gtk.Image({ icon_name: 'dialog-warning-symbolic', valign: Gtk.Align.CENTER }));
             row.add_css_class('warning');
             warnGroup.add(row);
-            panelPage.add(warnGroup);
+            page.add(warnGroup);
         }
 
-        // --- Position & Size ---
-        let posGroup = new Adw.PreferencesGroup({
-            title: 'Position & Size',
-            description: 'Configure panel placement and dimensions',
+        // --- Live preview ---
+        let previewGroup = new Adw.PreferencesGroup();
+        let frame = new Gtk.Frame({ css_classes: ['card'], overflow: Gtk.Overflow.HIDDEN });
+        let preview = new Gtk.DrawingArea({ content_height: 150, hexpand: true });
+        preview.set_draw_func((area, cr, width, height) => this._drawPreview(cr, width, height));
+        frame.set_child(preview);
+        previewGroup.add(frame);
+        page.add(previewGroup);
+
+        let previewKeys = [
+            'theme', 'glass-opacity', 'layout-mode', 'dock-icon-size', 'dock-magnification',
+            'dock-border-radius', 'dock-margin', 'panel-border-radius', 'panel-margin',
+            'panel-height', 'icon-size', 'blur-enabled', 'blur-sigma', 'blur-brightness',
+        ];
+        this._interface = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+        let redraw = () => preview.queue_draw();
+        previewKeys.forEach(key => this._follow(settings, key, preview, redraw));
+        let ifaceId = this._interface.connect('changed::color-scheme', redraw);
+        preview.connect('destroy', () => this._interface.disconnect(ifaceId));
+
+        // --- Presets ---
+        let presetGroup = new Adw.PreferencesGroup({
+            title: 'Presets',
+            description: 'Apply a complete look in one click',
         });
+        for (let preset of Object.values(PRESETS)) {
+            let row = new Adw.ActionRow({ title: preset.title, subtitle: preset.subtitle });
+            let button = new Gtk.Button({ label: 'Apply', valign: Gtk.Align.CENTER });
+            button.connect('clicked', () => {
+                this._applyValues(settings, preset.values);
+                this._toast(window, `${preset.title} applied`);
+            });
+            row.add_suffix(button);
+            presetGroup.add(row);
+        }
+        page.add(presetGroup);
 
-        let posRow = new Adw.ComboRow({ title: 'Panel Position' });
-        posRow.set_model(new Gtk.StringList({ strings: ['TOP', 'BOTTOM'] }));
-        posRow.set_selected(settings.get_string('panel-position') === 'TOP' ? 0 : 1);
-        posRow.connect('notify::selected', () => {
-            settings.set_string('panel-position', posRow.get_selected() === 0 ? 'TOP' : 'BOTTOM');
-        });
-        posGroup.add(posRow);
-
-        posGroup.add(this._createSpinRow(settings, 'panel-height', 'Panel Height', 'Height in pixels', 24, 80, 2));
-        posGroup.add(this._createSpinRow(settings, 'panel-margin', 'Panel Margin', 'Creates floating effect', 0, 20, 1));
-        posGroup.add(this._createSpinRow(settings, 'panel-border-radius', 'Border Radius', 'Corner rounding', 0, 30, 1));
-
-        panelPage.add(posGroup);
-
-        // --- Appearance ---
-        let appearanceGroup = new Adw.PreferencesGroup({ title: 'Appearance' });
-        appearanceGroup.add(this._createComboRow(settings, 'theme', 'Theme', 'Auto follows the system light/dark style',
+        // --- Theme & glass ---
+        let themeGroup = new Adw.PreferencesGroup({ title: 'Theme' });
+        themeGroup.add(this._comboRow(settings, 'theme', 'Theme', 'Auto follows the system light/dark style',
             [['AUTO', 'Auto'], ['DARK', 'Dark'], ['LIGHT', 'Light'], ['GRAPHITE', 'Graphite']]));
-        panelPage.add(appearanceGroup);
+        themeGroup.add(this._doubleRow(settings, 'glass-opacity', 'Glass Opacity',
+            'How much the tint covers the blur (0 = clear glass)', 0, 1, 0.05, 2));
+        page.add(themeGroup);
 
-        // --- Multi Monitor ---
-        let monitorGroup = new Adw.PreferencesGroup({
-            title: 'Multi-Monitor',
-        });
+        let blurGroup = new Adw.PreferencesGroup({ title: 'Blur' });
+        blurGroup.add(this._switchRow(settings, 'blur-enabled', 'Enable Blur', 'Frosted glass behind the dock and bars'));
+        blurGroup.add(this._comboRow(settings, 'blur-mode', 'Blur Mode',
+            'Live blurs windows behind too; Static only blurs the wallpaper (cheaper, exact rounded corners)',
+            [['LIVE', 'Live'], ['STATIC', 'Static (wallpaper)']]));
+        blurGroup.add(this._intRow(settings, 'blur-sigma', 'Blur Intensity', 'Higher = softer', 0, 100, 1));
+        blurGroup.add(this._doubleRow(settings, 'blur-brightness', 'Brightness',
+            'Darkens what shows through the glass (1.0 = unchanged)', 0, 1, 0.05, 2));
+        page.add(blurGroup);
 
-        monitorGroup.add(this._createSwitchRow(settings, 'multi-monitor', 'Panel on All Monitors', 'Show panel on every connected monitor'));
+        return page;
+    }
 
-        panelPage.add(monitorGroup);
+    // Mini dock (or panel) drawn with the current settings
+    _drawPreview(cr, width, height) {
+        let s = this._settings;
+        let theme = s.get_string('theme').toLowerCase();
+        if (!TINTS[theme])
+            theme = this._interface?.get_string('color-scheme') === 'prefer-dark' ? 'dark' : 'light';
+        let light = theme === 'light';
 
-        // ==========================================
-        // PAGE: DOCK
-        // ==========================================
-        let dockPage = new Adw.PreferencesPage({
+        // Wallpaper
+        let bg = new Cairo.LinearGradient(0, 0, width, height);
+        bg.addColorStopRGB(0, 0.36, 0.13, 0.33);
+        bg.addColorStopRGB(0.55, 0.55, 0.18, 0.38);
+        bg.addColorStopRGB(1, 0.85, 0.36, 0.25);
+        cr.setSource(bg);
+        cr.paint();
+
+        // A light streak, to show what the glass hides
+        cr.setSourceRGBA(1, 1, 1, 0.12);
+        cr.moveTo(width * 0.15, 0);
+        cr.lineTo(width * 0.35, 0);
+        cr.lineTo(width * 0.75, height);
+        cr.lineTo(width * 0.55, height);
+        cr.closePath();
+        cr.fill();
+
+        let dock = s.get_string('layout-mode') === 'DOCK';
+        let iconSize = dock ? s.get_int('dock-icon-size') : s.get_int('icon-size');
+        let scale = Math.min(1, 34 / iconSize);
+        let icon = iconSize * scale;
+        let count = 6;
+        let pad = 5;
+        let gap = 6;
+
+        // Magnified sizes (middle icon under the "pointer"); neighbours spread apart
+        let mag = dock ? s.get_double('dock-magnification') : 1;
+        let sizes = [1, 1 + (mag - 1) * 0.35, mag, 1 + (mag - 1) * 0.35, 1, 1].map(f => icon * f);
+
+        let barW, barH, barX, barY, radius;
+        if (dock) {
+            barW = sizes.reduce((a, b) => a + b, 0) + (count - 1) * gap + pad * 2;
+            barH = icon + pad * 2 + 4;
+            barX = (width - barW) / 2;
+            barY = height - barH - Math.min(s.get_int('dock-margin'), 16);
+            radius = Math.min(s.get_int('dock-border-radius') * scale, barH / 2);
+        } else {
+            let margin = s.get_int('panel-margin');
+            barH = Math.min(s.get_int('panel-height'), 60) * 0.75;
+            barW = width - margin * 2;
+            barX = margin;
+            barY = height - barH - margin;
+            radius = Math.min(s.get_int('panel-border-radius'), barH / 2);
+        }
+
+        // Glass: blurred backdrop stand-in, brightness, tint, hairline
+        let [r, g, b] = TINTS[theme];
+        let blur = s.get_boolean('blur-enabled');
+        let alpha = s.get_double('glass-opacity');
+        if (light)
+            alpha = Math.min(alpha + 0.2, 1);
+        if (!blur)
+            alpha = Math.max(alpha, 0.85);
+
+        let glass = (x, y, w, h, rad) => {
+            this._roundedRect(cr, x, y, w, h, rad);
+            cr.setSourceRGBA(0.5, 0.25, 0.35, blur ? 0.6 : 0);
+            cr.fillPreserve();
+            cr.setSourceRGBA(0, 0, 0, blur ? 1 - s.get_double('blur-brightness') : 0);
+            cr.fillPreserve();
+            cr.setSourceRGBA(r / 255, g / 255, b / 255, alpha);
+            cr.fillPreserve();
+            cr.setSourceRGBA(1, 1, 1, light ? 0.6 : 0.16);
+            cr.setLineWidth(1);
+            cr.stroke();
+        };
+        glass(barX, barY, barW, barH, radius);
+
+        // Icons; in dock mode the middle one is magnified
+        let colors = [[0.35, 0.6, 1], [1, 0.62, 0.2], [0.4, 0.8, 0.45], [0.95, 0.35, 0.4], [0.7, 0.5, 1], [0.3, 0.8, 0.85]];
+        let x = dock ? barX + pad : barX + 12;
+        let baseY = dock ? barY + pad : barY + (barH - icon) / 2;
+
+        for (let i = 0; i < count; i++) {
+            let size = dock ? sizes[i] : icon;
+            this._roundedRect(cr, x, baseY + icon - size, size, size, size * 0.24);
+            cr.setSourceRGB(...colors[i]);
+            cr.fill();
+
+            if (dock && i % 2 === 0) {
+                cr.setSourceRGBA(...(light ? [0, 0, 0, 0.6] : [1, 1, 1, 0.85]));
+                cr.arc(x + size / 2, baseY + icon + 3, 1.6, 0, Math.PI * 2);
+                cr.fill();
+            }
+            x += size + gap;
+        }
+
+        // Top bar in dock mode
+        if (dock) {
+            glass(-1, -1, width + 2, 19, 0);
+            cr.setSourceRGBA(...(light ? [0.1, 0.1, 0.12, 0.9] : [1, 1, 1, 0.9]));
+            cr.rectangle(10, 6, 34, 6);
+            cr.fill();
+            cr.rectangle(width - 46, 6, 36, 6);
+            cr.fill();
+        }
+    }
+
+    _roundedRect(cr, x, y, w, h, r) {
+        r = Math.max(0, Math.min(r, w / 2, h / 2));
+        cr.newSubPath();
+        cr.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
+        cr.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
+        cr.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
+        cr.arc(x + r, y + r, r, Math.PI, 3 * Math.PI / 2);
+        cr.closePath();
+    }
+
+    // ==========================================
+    // DOCK
+    // ==========================================
+    _dockPage(settings) {
+        let page = new Adw.PreferencesPage({
             title: 'Dock',
             icon_name: 'user-desktop-symbolic',
         });
 
         let layoutGroup = new Adw.PreferencesGroup({
             title: 'Layout',
-            description: 'Dock: a top bar plus a floating, magnifying dock. Panel: a single full-width bar.',
+            description: 'Dock: a top bar plus a floating, magnifying dock. Panel: a single bar.',
         });
-        layoutGroup.add(this._createComboRow(settings, 'layout-mode', 'Layout', '',
+        layoutGroup.add(this._comboRow(settings, 'layout-mode', 'Layout', '',
             [['DOCK', 'Top bar + Dock'], ['PANEL', 'Single panel']]));
-        dockPage.add(layoutGroup);
+        page.add(layoutGroup);
 
         let dockGroup = new Adw.PreferencesGroup({ title: 'Dock' });
-        dockGroup.add(this._createSpinRow(settings, 'dock-icon-size', 'Icon Size', 'Size in pixels', 24, 96, 2));
-
-        let magRow = new Adw.SpinRow({
-            title: 'Magnification',
-            subtitle: 'How much icons grow under the pointer (1.0 = off)',
-            adjustment: new Gtk.Adjustment({
-                lower: 1.0, upper: 2.5, step_increment: 0.1,
-                value: settings.get_double('dock-magnification'),
-            }),
-            digits: 1,
-        });
-        magRow.connect('notify::value', () => settings.set_double('dock-magnification', magRow.get_value()));
-        dockGroup.add(magRow);
-
-        dockGroup.add(this._createSpinRow(settings, 'dock-margin', 'Distance from Edge', 'Gap below the dock in pixels', 0, 40, 1));
-        dockGroup.add(this._createSpinRow(settings, 'dock-border-radius', 'Corner Radius', 'Dock corner rounding', 0, 40, 1));
-        dockGroup.add(this._createSwitchRow(settings, 'dock-show-apps-button', 'Applications Button', 'Show the app grid button'));
-        dockPage.add(dockGroup);
+        dockGroup.add(this._intRow(settings, 'dock-icon-size', 'Icon Size', 'Size in pixels', 24, 96, 2));
+        dockGroup.add(this._doubleRow(settings, 'dock-magnification', 'Magnification',
+            'How much icons grow under the pointer (1.0 = off)', 1, 2.5, 0.1, 1));
+        dockGroup.add(this._intRow(settings, 'dock-margin', 'Distance from Edge', 'Gap below the dock in pixels', 0, 40, 1));
+        dockGroup.add(this._intRow(settings, 'dock-border-radius', 'Corner Radius', 'Dock corner rounding', 0, 40, 1));
+        dockGroup.add(this._switchRow(settings, 'dock-show-apps-button', 'Applications Button', 'Show the app grid button'));
+        page.add(dockGroup);
 
         let topBarGroup = new Adw.PreferencesGroup({ title: 'Top Bar' });
-        topBarGroup.add(this._createSpinRow(settings, 'topbar-height', 'Height', 'Height in pixels', 22, 48, 1));
-        topBarGroup.add(this._createSwitchRow(settings, 'topbar-show-window-title', 'Window Title', 'Show the focused window title after the app name'));
-        dockPage.add(topBarGroup);
+        topBarGroup.add(this._intRow(settings, 'topbar-height', 'Height', 'Height in pixels', 22, 48, 1));
+        topBarGroup.add(this._switchRow(settings, 'topbar-show-window-title', 'Window Title',
+            'Show the focused window title after the app name'));
+        topBarGroup.add(this._switchRow(settings, 'show-workspace-indicator', 'Workspace Indicator', 'Show workspace dots'));
+        page.add(topBarGroup);
 
-        // ==========================================
-        // PAGE 2: BLUR
-        // ==========================================
-        let blurPage = new Adw.PreferencesPage({
-            title: 'Blur',
-            icon_name: 'preferences-desktop-wallpaper-symbolic',
+        return page;
+    }
+
+    // ==========================================
+    // SINGLE PANEL
+    // ==========================================
+    _panelPage(settings) {
+        let page = new Adw.PreferencesPage({
+            title: 'Panel',
+            icon_name: 'view-app-grid-symbolic',
         });
 
-        let blurGroup = new Adw.PreferencesGroup({
-            title: 'Blur Effect',
-            description: 'Background blur settings',
+        let posGroup = new Adw.PreferencesGroup({
+            title: 'Single Panel Layout',
+            description: 'Used when the layout is set to Single panel',
         });
+        posGroup.add(this._comboRow(settings, 'panel-position', 'Position', '',
+            [['BOTTOM', 'Bottom'], ['TOP', 'Top']]));
+        posGroup.add(this._intRow(settings, 'panel-height', 'Height', 'Height in pixels', 24, 80, 2));
+        posGroup.add(this._intRow(settings, 'panel-margin', 'Margin', 'Floats the panel away from the edges', 0, 20, 1));
+        posGroup.add(this._intRow(settings, 'panel-border-radius', 'Corner Radius', 'Corner rounding', 0, 30, 1));
+        posGroup.add(this._intRow(settings, 'icon-size', 'Icon Size', 'Size in pixels', 16, 64, 2));
+        posGroup.add(this._intRow(settings, 'icon-margin', 'Icon Spacing', 'Margin between icons', 0, 16, 1));
 
-        blurGroup.add(this._createSwitchRow(settings, 'blur-enabled', 'Enable Blur', 'Apply blur to panel background'));
-        blurGroup.add(this._createSpinRow(settings, 'blur-sigma', 'Blur Intensity', 'Higher = more blur (0-100)', 0, 100, 1));
-
-        let brightnessRow = new Adw.SpinRow({
-            title: 'Blur Brightness',
-            subtitle: '0.0 (dark) to 1.0 (bright)',
-            adjustment: new Gtk.Adjustment({
-                lower: 0.0, upper: 1.0, step_increment: 0.05,
-                value: settings.get_double('blur-brightness'),
-            }),
-            digits: 2,
+        let colorRow = new Adw.EntryRow({ title: 'Background Colour (CSS, empty = theme glass)' });
+        colorRow.set_text(settings.get_string('panel-bg-color'));
+        colorRow.connect('changed', () => {
+            if (colorRow.get_text() !== settings.get_string('panel-bg-color'))
+                settings.set_string('panel-bg-color', colorRow.get_text());
         });
-        brightnessRow.connect('notify::value', () => {
-            settings.set_double('blur-brightness', brightnessRow.get_value());
+        this._follow(settings, 'panel-bg-color', colorRow, () => {
+            if (colorRow.get_text() !== settings.get_string('panel-bg-color'))
+                colorRow.set_text(settings.get_string('panel-bg-color'));
         });
-        blurGroup.add(brightnessRow);
+        posGroup.add(colorRow);
+        page.add(posGroup);
 
-        blurGroup.add(this._createComboRow(settings, 'blur-mode', 'Blur Mode',
-            'Live blurs windows behind the panel; Static only blurs the wallpaper (cheaper, exact rounded corners)',
-            [['LIVE', 'Live'], ['STATIC', 'Static (wallpaper)']]));
+        let monitorGroup = new Adw.PreferencesGroup({ title: 'Multi-Monitor' });
+        monitorGroup.add(this._switchRow(settings, 'multi-monitor', 'All Monitors', 'Show the panel or dock on every monitor'));
+        monitorGroup.add(this._switchRow(settings, 'isolate-monitors', 'Isolate Monitors', 'Only show apps with windows on the same monitor'));
+        page.add(monitorGroup);
 
-        blurPage.add(blurGroup);
+        return page;
+    }
 
-        // ==========================================
-        // PAGE 3: TASKBAR
-        // ==========================================
-        let taskbarPage = new Adw.PreferencesPage({
-            title: 'Taskbar',
+    // ==========================================
+    // APPS
+    // ==========================================
+    _appsPage(settings) {
+        let page = new Adw.PreferencesPage({
+            title: 'Apps',
             icon_name: 'application-x-executable-symbolic',
         });
 
-        let taskbarGroup = new Adw.PreferencesGroup({
-            title: 'Taskbar',
-            description: 'App icons and behavior',
-        });
+        let group = new Adw.PreferencesGroup({ title: 'App Icons' });
+        group.add(this._switchRow(settings, 'show-favorites', 'Show Favorites', 'Display pinned apps'));
+        group.add(this._switchRow(settings, 'show-running-apps', 'Show Running Apps', 'Display open applications'));
+        group.add(this._switchRow(settings, 'isolate-workspaces', 'Isolate Workspaces', 'Only show apps from the current workspace'));
+        group.add(this._switchRow(settings, 'enable-drag-drop', 'Drag and Drop', 'Reorder icons by dragging'));
+        group.add(this._switchRow(settings, 'show-context-menu', 'Right-Click Menu', 'Window list, actions, keep in dock, quit'));
+        group.add(this._comboRow(settings, 'click-action', 'Click Action', 'What clicking a running app does',
+            [['TOGGLE', 'Focus or minimize'], ['CYCLE', 'Cycle windows'], ['PREVIEW', 'Show previews'], ['LAUNCH', 'New window']]));
+        group.add(this._switchRow(settings, 'show-app-badges', 'Badges', 'Unread counts from apps that report them'));
+        page.add(group);
 
-        taskbarGroup.add(this._createSpinRow(settings, 'icon-size', 'Icon Size', 'Size in pixels', 16, 64, 2));
-        taskbarGroup.add(this._createSpinRow(settings, 'icon-margin', 'Icon Spacing', 'Margin between icons', 0, 16, 1));
-        taskbarGroup.add(this._createSwitchRow(settings, 'show-favorites', 'Show Favorites', 'Display pinned apps'));
-        taskbarGroup.add(this._createSwitchRow(settings, 'show-running-apps', 'Show Running Apps', 'Display open applications'));
-        taskbarGroup.add(this._createSwitchRow(settings, 'isolate-workspaces', 'Isolate Workspaces', 'Only show apps from current workspace'));
-        taskbarGroup.add(this._createSwitchRow(settings, 'isolate-monitors', 'Isolate Monitors', 'Only show apps with windows on the same monitor'));
-        taskbarGroup.add(this._createSwitchRow(settings, 'enable-drag-drop', 'Enable Drag & Drop', 'Reorder icons by dragging'));
-        taskbarGroup.add(this._createSwitchRow(settings, 'show-context-menu', 'Right-Click Menu', 'Show context menu on right click'));
-
-        let clickRow = new Adw.ComboRow({
-            title: 'Click Action',
-            subtitle: 'What happens when clicking an app icon',
-        });
-        let clickActions = ['TOGGLE', 'CYCLE', 'PREVIEW', 'LAUNCH'];
-        clickRow.set_model(new Gtk.StringList({ strings: clickActions }));
-        clickRow.set_selected(clickActions.indexOf(settings.get_string('click-action')));
-        clickRow.connect('notify::selected', () => {
-            settings.set_string('click-action', clickActions[clickRow.get_selected()]);
-        });
-        taskbarGroup.add(clickRow);
-
-        taskbarPage.add(taskbarGroup);
-
-        // --- Window Previews ---
         let previewGroup = new Adw.PreferencesGroup({
             title: 'Window Previews',
-            description: 'Thumbnail previews on hover',
+            description: 'Thumbnails shown when hovering a running app',
         });
+        previewGroup.add(this._switchRow(settings, 'show-window-previews', 'Enable Previews', ''));
+        previewGroup.add(this._intRow(settings, 'preview-width', 'Width', 'Thumbnail width', 120, 400, 10));
+        previewGroup.add(this._intRow(settings, 'preview-height', 'Height', 'Thumbnail height', 80, 300, 10));
+        previewGroup.add(this._intRow(settings, 'preview-delay', 'Delay', 'Milliseconds before showing', 0, 1000, 50));
+        page.add(previewGroup);
 
-        previewGroup.add(this._createSwitchRow(settings, 'show-window-previews', 'Enable Previews', 'Show window thumbnails on hover'));
-        previewGroup.add(this._createSpinRow(settings, 'preview-width', 'Preview Width', 'Thumbnail width', 120, 400, 10));
-        previewGroup.add(this._createSpinRow(settings, 'preview-height', 'Preview Height', 'Thumbnail height', 80, 300, 10));
-        previewGroup.add(this._createSpinRow(settings, 'preview-delay', 'Preview Delay', 'Delay before showing (ms)', 0, 1000, 50));
+        return page;
+    }
 
-        taskbarPage.add(previewGroup);
-
-        // --- Badges ---
-        let badgeGroup = new Adw.PreferencesGroup({
-            title: 'Notification Badges',
-        });
-
-        badgeGroup.add(this._createSwitchRow(settings, 'show-app-badges', 'Show Badges', 'Display notification count on app icons'));
-
-        taskbarPage.add(badgeGroup);
-
-        // ==========================================
-        // PAGE 4: CLOCK
-        // ==========================================
-        let clockPage = new Adw.PreferencesPage({
-            title: 'Clock',
-            icon_name: 'preferences-system-time-symbolic',
-        });
-
-        let clockGroup = new Adw.PreferencesGroup({
-            title: 'Clock',
-        });
-
-        let clockPosRow = new Adw.ComboRow({ title: 'Clock Position' });
-        let clockPositions = ['LEFT', 'CENTER', 'RIGHT'];
-        clockPosRow.set_model(new Gtk.StringList({ strings: clockPositions }));
-        clockPosRow.set_selected(clockPositions.indexOf(settings.get_string('clock-position')));
-        clockPosRow.connect('notify::selected', () => {
-            settings.set_string('clock-position', clockPositions[clockPosRow.get_selected()]);
-        });
-        clockGroup.add(clockPosRow);
-
-        let formatRow = new Adw.EntryRow({ title: 'Clock Format' });
-        formatRow.set_text(settings.get_string('clock-format'));
-        formatRow.connect('changed', () => {
-            settings.set_string('clock-format', formatRow.get_text());
-        });
-        clockGroup.add(formatRow);
-
-        // Format help
-        let formatHelpGroup = new Adw.PreferencesGroup({
-            title: 'Format Reference',
-            description: '%H = 24h hour, %I = 12h hour, %M = minutes, %S = seconds, %p = AM/PM, %A = weekday, %B = month, %d = day, %Y = year',
-        });
-
-        clockGroup.add(this._createSwitchRow(settings, 'show-date', 'Show Date', 'Display date next to time'));
-        clockGroup.add(this._createSwitchRow(settings, 'show-workspace-indicator', 'Workspace Indicator', 'Show workspace dots'));
-
-        clockPage.add(clockGroup);
-        clockPage.add(formatHelpGroup);
-
-        // ==========================================
-        // PAGE 5: BEHAVIOR
-        // ==========================================
-        let behaviorPage = new Adw.PreferencesPage({
+    // ==========================================
+    // BEHAVIOR
+    // ==========================================
+    _behaviorPage(settings) {
+        let page = new Adw.PreferencesPage({
             title: 'Behavior',
             icon_name: 'preferences-system-symbolic',
         });
 
-        // --- Auto-Hide ---
         let autoHideGroup = new Adw.PreferencesGroup({
             title: 'Auto-Hide',
-            description: 'Automatically hide the panel when not in use',
+            description: 'Hide the dock or panel until the pointer reaches the screen edge',
         });
+        autoHideGroup.add(this._switchRow(settings, 'auto-hide', 'Enable Auto-Hide', ''));
+        autoHideGroup.add(this._intRow(settings, 'auto-hide-delay', 'Hide Delay', 'Milliseconds before hiding', 200, 5000, 100));
+        autoHideGroup.add(this._intRow(settings, 'pressure-threshold', 'Reveal Pressure', 'Mouse pressure to reveal', 10, 500, 10));
+        autoHideGroup.add(this._switchRow(settings, 'show-panel-on-overview', 'Show in Overview', 'Keep visible in Activities'));
+        page.add(autoHideGroup);
 
-        autoHideGroup.add(this._createSwitchRow(settings, 'auto-hide', 'Enable Auto-Hide', 'Panel hides after inactivity'));
-        autoHideGroup.add(this._createSpinRow(settings, 'auto-hide-delay', 'Hide Delay', 'Milliseconds before hiding', 200, 5000, 100));
-        autoHideGroup.add(this._createSpinRow(settings, 'pressure-threshold', 'Reveal Pressure', 'Mouse pressure to reveal panel', 10, 500, 10));
-        autoHideGroup.add(this._createSwitchRow(settings, 'show-panel-on-overview', 'Show in Overview', 'Keep panel visible in Activities'));
-
-        behaviorPage.add(autoHideGroup);
-
-        // --- Animations ---
         let animGroup = new Adw.PreferencesGroup({
             title: 'Animations',
+            description: 'Turned off automatically when "Reduce Animation" is on in Accessibility',
         });
+        animGroup.add(this._comboRow(settings, 'animation-type', 'Show/Hide Animation', '',
+            [['SLIDE', 'Slide'], ['FADE', 'Fade'], ['SCALE', 'Scale'], ['NONE', 'None']]));
+        animGroup.add(this._intRow(settings, 'animation-duration', 'Duration', 'Milliseconds', 50, 1000, 25));
+        page.add(animGroup);
 
-        let animRow = new Adw.ComboRow({
-            title: 'Animation Type',
-            subtitle: 'Panel show/hide animation style',
-        });
-        let animTypes = ['NONE', 'SLIDE', 'FADE', 'SCALE'];
-        animRow.set_model(new Gtk.StringList({ strings: animTypes }));
-        animRow.set_selected(animTypes.indexOf(settings.get_string('animation-type')));
-        animRow.connect('notify::selected', () => {
-            settings.set_string('animation-type', animTypes[animRow.get_selected()]);
-        });
-        animGroup.add(animRow);
+        return page;
+    }
 
-        animGroup.add(this._createSpinRow(settings, 'animation-duration', 'Animation Duration', 'Duration in milliseconds', 50, 1000, 25));
-
-        behaviorPage.add(animGroup);
-
-        // ==========================================
-        // PAGE 6: ABOUT
-        // ==========================================
-        // ==========================================
-        // PAGE 6: ABOUT
-        // ==========================================
-        let aboutPage = new Adw.PreferencesPage({
+    // ==========================================
+    // ABOUT
+    // ==========================================
+    _aboutPage(settings, window) {
+        let page = new Adw.PreferencesPage({
             title: 'About',
             icon_name: 'help-about-symbolic',
         });
 
         let aboutGroup = new Adw.PreferencesGroup({
             title: 'Fusion Panel',
-            description: 'A minimal taskbar panel with built-in blur effect.',
+            description: 'A premium glass dock and panel for GNOME Shell.',
         });
 
-        // Developer row
-        let developerRow = new Adw.ActionRow({
-            title: 'Developer',
-            subtitle: 'Kushal Shah',
-        });
-        developerRow.add_prefix(new Gtk.Image({
-            icon_name: 'avatar-default-symbolic',
-            valign: Gtk.Align.CENTER,
-        }));
-        aboutGroup.add(developerRow);
+        let rows = [
+            ['Developer', 'Kushal Shah', 'avatar-default-symbolic'],
+            ['Version', `${this.metadata.version ?? ''}`, 'dialog-information-symbolic'],
+            ['License', 'GPL v3', 'text-x-generic-symbolic'],
+        ];
+        for (let [title, subtitle, icon] of rows) {
+            let row = new Adw.ActionRow({ title, subtitle });
+            row.add_prefix(new Gtk.Image({ icon_name: icon, valign: Gtk.Align.CENTER }));
+            aboutGroup.add(row);
+        }
 
-        // Version row
-        let versionRow = new Adw.ActionRow({
-            title: 'Version',
-            subtitle: '1.0',
-        });
-        versionRow.add_prefix(new Gtk.Image({
-            icon_name: 'dialog-information-symbolic',
-            valign: Gtk.Align.CENTER,
-        }));
-        aboutGroup.add(versionRow);
-
-        // License row
-        let licenseRow = new Adw.ActionRow({
-            title: 'License',
-            subtitle: 'GPL v3',
-        });
-        licenseRow.add_prefix(new Gtk.Image({
-            icon_name: 'text-x-generic-symbolic',
-            valign: Gtk.Align.CENTER,
-        }));
-        aboutGroup.add(licenseRow);
-
-        // GitHub row
         let githubRow = new Adw.ActionRow({
             title: 'Source Code',
             subtitle: 'github.com/kushalshah0/fusion-panel',
             activatable: true,
         });
-        githubRow.add_prefix(new Gtk.Image({
-            icon_name: 'network-workgroup-symbolic',
-            valign: Gtk.Align.CENTER,
-        }));
-        githubRow.add_suffix(new Gtk.Image({
-            icon_name: 'go-next-symbolic',
-            valign: Gtk.Align.CENTER,
-        }));
+        githubRow.add_prefix(new Gtk.Image({ icon_name: 'network-workgroup-symbolic', valign: Gtk.Align.CENTER }));
+        githubRow.add_suffix(new Gtk.Image({ icon_name: 'go-next-symbolic', valign: Gtk.Align.CENTER }));
         githubRow.connect('activated', () => {
-            Gio.AppInfo.launch_default_for_uri(
-                'https://github.com/kushalshah0/fusion-panel',
-                null
-            );
+            Gio.AppInfo.launch_default_for_uri('https://github.com/kushalshah0/fusion-panel', null);
         });
         aboutGroup.add(githubRow);
+        page.add(aboutGroup);
 
-        aboutPage.add(aboutGroup);
+        // --- Backup ---
+        let backupGroup = new Adw.PreferencesGroup({
+            title: 'Settings Backup',
+            description: 'Save your configuration to a file or load one',
+        });
 
-        // ==========================================
-        // ADD ALL PAGES
-        // ==========================================
-        window.add(dockPage);
-        window.add(panelPage);
-        window.add(blurPage);
-        window.add(taskbarPage);
-        window.add(clockPage);
-        window.add(behaviorPage);
-        window.add(aboutPage);
+        let exportRow = new Adw.ActionRow({ title: 'Export Settings' });
+        let exportButton = new Gtk.Button({ label: 'Export…', valign: Gtk.Align.CENTER });
+        exportButton.connect('clicked', () => this._exportSettings(settings, window));
+        exportRow.add_suffix(exportButton);
+        backupGroup.add(exportRow);
 
-        window.set_default_size(650, 750);
+        let importRow = new Adw.ActionRow({ title: 'Import Settings' });
+        let importButton = new Gtk.Button({ label: 'Import…', valign: Gtk.Align.CENTER });
+        importButton.connect('clicked', () => this._importSettings(settings, window));
+        importRow.add_suffix(importButton);
+        backupGroup.add(importRow);
+
+        let resetRow = new Adw.ActionRow({ title: 'Reset to Defaults' });
+        let resetButton = new Gtk.Button({
+            label: 'Reset',
+            valign: Gtk.Align.CENTER,
+            css_classes: ['destructive-action'],
+        });
+        resetButton.connect('clicked', () => {
+            settings.settings_schema.list_keys().forEach(key => settings.reset(key));
+            this._toast(window, 'Settings reset');
+        });
+        resetRow.add_suffix(resetButton);
+        backupGroup.add(resetRow);
+
+        page.add(backupGroup);
+        return page;
+    }
+
+    // Exports only keys that differ from the default, as GVariant text
+    _exportSettings(settings, window) {
+        let dialog = new Gtk.FileDialog({ title: 'Export Settings', initial_name: 'fusion-panel-settings.json' });
+        dialog.save(window, null, (dlg, result) => {
+            let file;
+            try {
+                file = dlg.save_finish(result);
+            } catch (e) {
+                return; // cancelled
+            }
+
+            try {
+                file.replace_contents(this.serializeSettings(settings), null, false,
+                    Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+                this._toast(window, 'Settings exported');
+            } catch (e) {
+                this._toast(window, `Export failed: ${e.message}`);
+            }
+        });
+    }
+
+    _importSettings(settings, window) {
+        let dialog = new Gtk.FileDialog({ title: 'Import Settings' });
+        dialog.open(window, null, (dlg, result) => {
+            let file;
+            try {
+                file = dlg.open_finish(result);
+            } catch (e) {
+                return;
+            }
+
+            try {
+                let [, contents] = file.load_contents(null);
+                let count = this.applySerialized(settings, contents);
+                this._toast(window, `Imported ${count} settings`);
+            } catch (e) {
+                this._toast(window, `Import failed: ${e.message}`);
+            }
+        });
+    }
+
+    serializeSettings(settings) {
+        let data = {};
+        for (let key of settings.settings_schema.list_keys()) {
+            let value = settings.get_user_value(key);
+            if (value)
+                data[key] = value.print(true);
+        }
+        return new TextEncoder().encode(JSON.stringify({ 'fusion-panel': 1, settings: data }, null, 2));
+    }
+
+    // Returns how many keys were applied; unknown or out-of-range keys are skipped
+    applySerialized(settings, bytes) {
+        let json = JSON.parse(new TextDecoder().decode(bytes));
+        let schema = settings.settings_schema;
+        let keys = schema.list_keys();
+        let count = 0;
+
+        for (let [key, text] of Object.entries(json.settings ?? {})) {
+            if (!keys.includes(key))
+                continue;
+            let schemaKey = schema.get_key(key);
+            let value = GLib.Variant.parse(schemaKey.get_value_type(), text, null, null);
+            if (schemaKey.range_check(value)) {
+                settings.set_value(key, value);
+                count++;
+            }
+        }
+        return count;
+    }
+
+    _toast(window, title) {
+        window.add_toast(new Adw.Toast({ title, timeout: 3 }));
+    }
+
+    _applyValues(settings, values) {
+        for (let [key, value] of Object.entries(values)) {
+            let type = settings.settings_schema.get_key(key).get_value_type().dup_string();
+            settings.set_value(key, new GLib.Variant(type, value));
+        }
     }
 
     _findConflicts() {
@@ -382,45 +565,65 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             .map(uuid => known[uuid]);
     }
 
-    // Helper: combo row for a string setting; options = [[value, label], ...]
-    _createComboRow(settings, key, title, subtitle, options) {
-        let row = new Adw.ComboRow({ title, subtitle: subtitle || '' });
-        row.set_model(new Gtk.StringList({ strings: options.map(o => o[1]) }));
-        let current = options.findIndex(o => o[0] === settings.get_string(key));
-        row.set_selected(Math.max(current, 0));
-        row.connect('notify::selected', () => {
-            settings.set_string(key, options[row.get_selected()][0]);
-        });
-        return row;
-    }
-
-    // Helper: Create a switch row bound to a setting
-    _createSwitchRow(settings, key, title, subtitle) {
-        let row = new Adw.SwitchRow({
-            title: title,
-            subtitle: subtitle || '',
-        });
+    // ==========================================
+    // Row helpers (they follow outside changes too, e.g. presets)
+    // ==========================================
+    _switchRow(settings, key, title, subtitle) {
+        let row = new Adw.SwitchRow({ title, subtitle: subtitle || '' });
         settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
         return row;
     }
 
-    // Helper: Create a spin row bound to a setting
-    _createSpinRow(settings, key, title, subtitle, lower, upper, step) {
-        let row = new Adw.SpinRow({
-            title: title,
-            subtitle: subtitle || '',
-            adjustment: new Gtk.Adjustment({
-                lower: lower,
-                upper: upper,
-                step_increment: step,
-                value: settings.get_int(key),
-            }),
-        });
+    _comboRow(settings, key, title, subtitle, options) {
+        let row = new Adw.ComboRow({ title, subtitle: subtitle || '' });
+        row.set_model(new Gtk.StringList({ strings: options.map(o => o[1]) }));
 
-        row.connect('notify::value', () => {
-            settings.set_int(key, row.get_value());
-        });
+        let sync = () => {
+            let index = options.findIndex(o => o[0] === settings.get_string(key));
+            if (index >= 0 && row.get_selected() !== index)
+                row.set_selected(index);
+        };
+        sync();
 
+        row.connect('notify::selected', () => {
+            let value = options[row.get_selected()]?.[0];
+            if (value && value !== settings.get_string(key))
+                settings.set_string(key, value);
+        });
+        this._follow(settings, key, row, sync);
         return row;
+    }
+
+    _intRow(settings, key, title, subtitle, lower, upper, step) {
+        return this._numberRow(settings, key, title, subtitle, lower, upper, step, 0,
+            () => settings.get_int(key), v => settings.set_int(key, Math.round(v)));
+    }
+
+    _doubleRow(settings, key, title, subtitle, lower, upper, step, digits) {
+        return this._numberRow(settings, key, title, subtitle, lower, upper, step, digits,
+            () => settings.get_double(key), v => settings.set_double(key, v));
+    }
+
+    _numberRow(settings, key, title, subtitle, lower, upper, step, digits, get, set) {
+        let row = new Adw.SpinRow({
+            title,
+            subtitle: subtitle || '',
+            digits,
+            adjustment: new Gtk.Adjustment({ lower, upper, step_increment: step, value: get() }),
+        });
+        row.connect('notify::value', () => {
+            if (Math.abs(row.get_value() - get()) > 1e-6)
+                set(row.get_value());
+        });
+        this._follow(settings, key, row, () => {
+            if (Math.abs(row.get_value() - get()) > 1e-6)
+                row.set_value(get());
+        });
+        return row;
+    }
+
+    _follow(settings, key, widget, sync) {
+        let id = settings.connect(`changed::${key}`, sync);
+        widget.connect('destroy', () => settings.disconnect(id));
     }
 }

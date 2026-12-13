@@ -57,6 +57,21 @@ export function trackTheme(actor) {
     };
 }
 
+// Call fn whenever the theme changes; returns a function that stops it
+export function onThemeChanged(fn) {
+    _listeners.add(fn);
+    return () => _listeners.delete(fn);
+}
+
+// Base tint colour of the glass for a theme
+export function themeTint(theme = currentTheme()) {
+    return {
+        dark: [28, 28, 30],
+        light: [246, 246, 248],
+        graphite: [58, 58, 62],
+    }[theme] ?? [28, 28, 30];
+}
+
 function _notify() {
     _listeners.forEach(fn => fn());
 }
