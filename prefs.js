@@ -65,6 +65,47 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         panelPage.add(monitorGroup);
 
         // ==========================================
+        // PAGE: DOCK
+        // ==========================================
+        let dockPage = new Adw.PreferencesPage({
+            title: 'Dock',
+            icon_name: 'user-desktop-symbolic',
+        });
+
+        let layoutGroup = new Adw.PreferencesGroup({
+            title: 'Layout',
+            description: 'Dock: a top bar plus a floating, magnifying dock. Panel: a single full-width bar.',
+        });
+        layoutGroup.add(this._createComboRow(settings, 'layout-mode', 'Layout', '',
+            [['DOCK', 'Top bar + Dock'], ['PANEL', 'Single panel']]));
+        dockPage.add(layoutGroup);
+
+        let dockGroup = new Adw.PreferencesGroup({ title: 'Dock' });
+        dockGroup.add(this._createSpinRow(settings, 'dock-icon-size', 'Icon Size', 'Size in pixels', 24, 96, 2));
+
+        let magRow = new Adw.SpinRow({
+            title: 'Magnification',
+            subtitle: 'How much icons grow under the pointer (1.0 = off)',
+            adjustment: new Gtk.Adjustment({
+                lower: 1.0, upper: 2.5, step_increment: 0.1,
+                value: settings.get_double('dock-magnification'),
+            }),
+            digits: 1,
+        });
+        magRow.connect('notify::value', () => settings.set_double('dock-magnification', magRow.get_value()));
+        dockGroup.add(magRow);
+
+        dockGroup.add(this._createSpinRow(settings, 'dock-margin', 'Distance from Edge', 'Gap below the dock in pixels', 0, 40, 1));
+        dockGroup.add(this._createSpinRow(settings, 'dock-border-radius', 'Corner Radius', 'Dock corner rounding', 0, 40, 1));
+        dockGroup.add(this._createSwitchRow(settings, 'dock-show-apps-button', 'Applications Button', 'Show the app grid button'));
+        dockPage.add(dockGroup);
+
+        let topBarGroup = new Adw.PreferencesGroup({ title: 'Top Bar' });
+        topBarGroup.add(this._createSpinRow(settings, 'topbar-height', 'Height', 'Height in pixels', 22, 48, 1));
+        topBarGroup.add(this._createSwitchRow(settings, 'topbar-show-window-title', 'Window Title', 'Show the focused window title after the app name'));
+        dockPage.add(topBarGroup);
+
+        // ==========================================
         // PAGE 2: BLUR
         // ==========================================
         let blurPage = new Adw.PreferencesPage({
@@ -316,6 +357,7 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         // ==========================================
         // ADD ALL PAGES
         // ==========================================
+        window.add(dockPage);
         window.add(panelPage);
         window.add(blurPage);
         window.add(taskbarPage);

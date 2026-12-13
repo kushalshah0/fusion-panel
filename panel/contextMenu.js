@@ -76,7 +76,10 @@ export class AppContextMenu {
         this.menu.addAction('New Window', () => app.open_new_window(-1));
 
         // ---- App Actions (desktop file actions) ----
-        let actions = appInfo?.list_actions() ?? [];
+        // Skip the app's own "new window" action, we already offer one
+        let actions = (appInfo?.list_actions() ?? []).filter(action =>
+            action !== 'new-window' &&
+            appInfo.get_action_name(action)?.toLowerCase() !== 'new window');
         if (actions.length > 0) {
             this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
             actions.forEach(action => {

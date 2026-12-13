@@ -9,8 +9,9 @@ import { isAnyMenuOpen } from './contextMenu.js';
 const POINTER_POLL_MS = 200;
 
 export class AutoHideManager {
-    constructor(panelActor, blurActor, settings, animator, monitorIndex = null) {
+    constructor(panelActor, blurActor, settings, animator, monitorIndex = null, options = {}) {
         this._panelActor = panelActor;
+        this._fixedPosition = options.position ?? null;
         this._blurActor = blurActor;
         this._settings = settings;
         this._animator = animator;
@@ -127,6 +128,11 @@ export class AutoHideManager {
         this._setupRevealMechanism();
     }
 
+    // The dock is always at the bottom, whatever the classic panel position is
+    _getPosition() {
+        return this._fixedPosition ?? this._settings.get('panel-position');
+    }
+
     get isHidden() {
         return this._isHidden;
     }
@@ -182,7 +188,7 @@ export class AutoHideManager {
         this._destroyRevealMechanism();
 
         let monitor = this._getMonitor();
-        let panelPosition = this._settings.get('panel-position');
+        let panelPosition = this._getPosition();
 
         if (!monitor)
             return;
@@ -270,7 +276,7 @@ export class AutoHideManager {
             return;
 
         this._isHidden = false;
-        let panelPosition = this._settings.get('panel-position');
+        let panelPosition = this._getPosition();
 
         this._panelActor.show();
         if (this._blurActor)
@@ -290,7 +296,7 @@ export class AutoHideManager {
             return;
 
         this._isHidden = true;
-        let panelPosition = this._settings.get('panel-position');
+        let panelPosition = this._getPosition();
 
         if (this._animator) {
             this._animator.animateHide(this._panelActor, panelPosition, () => {

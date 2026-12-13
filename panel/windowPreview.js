@@ -162,6 +162,7 @@ export class WindowPreviewManager {
         });
 
         Main.layoutManager.addTopChrome(this._previewPopup);
+        sourceActor.hideTooltip?.();
         this._sourceActor = sourceActor;
         this._currentApp = app;
 

@@ -10,12 +10,16 @@ import { BadgeManager } from './appBadge.js';
 import { AutoHideManager } from './autoHide.js';
 import { Animator } from '../animations/animator.js';
 import { GlassSurface } from '../blur/glass.js';
+import { Dock } from './dock.js';
+import { TopBar } from './topBar.js';
 import { trackTheme } from '../utils/theme.js';
 
 // Keys that change the structure of the panel and need a full rebuild
 const REBUILD_KEYS = [
-    'multi-monitor', 'panel-position', 'panel-height', 'panel-margin',
+    'layout-mode', 'multi-monitor', 'panel-position', 'panel-height', 'panel-margin',
     'auto-hide', 'show-workspace-indicator',
+    'dock-icon-size', 'dock-magnification', 'dock-margin', 'dock-show-apps-button',
+    'topbar-height',
 ];
 
 // Single monitor panel instance (classic full-width bar)
@@ -217,7 +221,7 @@ export class PanelManager {
             ...this._settings.connectKeys(REBUILD_KEYS, () => this._queueRebuild()),
             ...this._settings.connectKeys(
                 ['panel-border-radius', 'panel-bg-color'],
-                () => this._panels.forEach(p => p.updateStyle())),
+                () => this._panels.forEach(p => p.updateStyle?.())),
         ];
     }
 
@@ -228,8 +232,16 @@ export class PanelManager {
             ? [...Array(monitorCount).keys()]
             : [Main.layoutManager.primaryIndex];
 
+        let dockMode = this._settings.get('layout-mode') === 'DOCK';
+
+        if (dockMode) {
+            this._topBar = new TopBar(this._settings);
+            this._topBar.enable();
+        }
+
         for (let i of indexes) {
-            let panel = new PanelInstance(
+            let PanelClass = dockMode ? Dock : PanelInstance;
+            let panel = new PanelClass(
                 i, this._settings, this._animator,
                 this._previewManager, this._badgeManager
             );
@@ -238,9 +250,16 @@ export class PanelManager {
         }
     }
 
+    get docks() {
+        return this._panels.filter(p => p instanceof Dock);
+    }
+
     _destroyPanels() {
         this._panels.forEach(p => p.disable());
         this._panels = [];
+
+        this._topBar?.disable();
+        this._topBar = null;
     }
 
     _queueRebuild() {
@@ -257,7 +276,7 @@ export class PanelManager {
     }
 
     getPanelActor() {
-        return this._panels[0]?.getPanelActor() || null;
+        return this._panels[0]?.getPanelActor?.() || null;
     }
 
     disable() {

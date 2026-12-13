@@ -332,7 +332,6 @@
 .fusion-context-menu .popup-menu-content {
     border-radius: 12px;
     padding: 5px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
 }
 
 .fusion-context-menu .popup-menu-item {
@@ -362,4 +361,163 @@
 .fusion-context-quit:hover,
 .fusion-context-quit:focus {
     background-color: rgba(255, 69, 58, 0.15);
+}
+
+/* ============================================
+   DOCK LAYOUT
+   ============================================ */
+
+/* ===== DOCK ===== */
+.fusion-dock .fusion-surface {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+}
+
+.fusion-theme-light .fusion-dock .fusion-surface {
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+}
+
+.fusion-dock-box {
+    padding: 5px 5px 1px 5px;
+}
+
+.fusion-dock .fusion-taskbar {
+    spacing: 0;
+}
+
+/* macOS doesn't highlight dock icons; pressing just dims them a little */
+.fusion-dock .fusion-app-button {
+    padding: 0 3px;
+    border-radius: 12px;
+}
+
+.fusion-dock .fusion-app-button:hover,
+.fusion-dock .fusion-app-button.focused,
+.fusion-theme-light .fusion-dock .fusion-app-button:hover,
+.fusion-theme-light .fusion-dock .fusion-app-button.focused {
+    background-color: transparent;
+}
+
+.fusion-dock .fusion-app-button:active {
+    background-color: rgba(0, 0, 0, 0.12);
+}
+
+/* Running dots: same size whatever the state */
+.fusion-dock .fusion-app-indicator,
+.fusion-dock .fusion-app-indicator.multi-window,
+.fusion-dock .fusion-app-indicator.focused {
+    width: 4px;
+    height: 4px;
+    border-radius: 2px;
+    margin-top: 1px;
+    margin-bottom: 1px;
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+.fusion-theme-light .fusion-dock .fusion-app-indicator,
+.fusion-theme-light .fusion-dock .fusion-app-indicator.multi-window,
+.fusion-theme-light .fusion-dock .fusion-app-indicator.focused {
+    background-color: rgba(0, 0, 0, 0.6);
+}
+
+.fusion-dock .fusion-taskbar-separator,
+.fusion-dock-separator {
+    height: 34px;
+    margin: 0 7px 6px 7px;
+}
+
+.fusion-dock-item-icon {
+    color: #ffffff;
+}
+
+/* Applications button: glyph on a soft rounded tile */
+.fusion-show-apps .fusion-dock-item-icon {
+    color: rgba(255, 255, 255, 0.92);
+    background-color: rgba(255, 255, 255, 0.12);
+    border-radius: 22px;
+    padding: 18px;
+}
+
+.fusion-theme-light .fusion-show-apps .fusion-dock-item-icon {
+    color: rgba(0, 0, 0, 0.75);
+    background-color: rgba(0, 0, 0, 0.07);
+}
+
+/* ===== TOP BAR ===== */
+.fusion-topbar .fusion-surface {
+    border-width: 0 0 1px 0;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.fusion-theme-light .fusion-topbar .fusion-surface {
+    border-color: rgba(0, 0, 0, 0.06);
+}
+
+.fusion-topbar-box {
+    padding: 0 6px;
+}
+
+.fusion-topbar-left {
+    spacing: 2px;
+}
+
+.fusion-topbar-right {
+    spacing: 2px;
+}
+
+.fusion-topbar-button {
+    border-radius: 99px;
+    padding: 0 10px;
+    margin: 3px 0;
+    color: #ffffff;
+    transition-duration: 150ms;
+}
+
+.fusion-topbar-button:hover,
+.fusion-topbar-button:active,
+.fusion-topbar-button:checked {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.fusion-theme-light .fusion-topbar-button {
+    color: #1d1d1f;
+}
+
+.fusion-theme-light .fusion-topbar-button:hover,
+.fusion-theme-light .fusion-topbar-button:active,
+.fusion-theme-light .fusion-topbar-button:checked {
+    background-color: rgba(0, 0, 0, 0.08);
+}
+
+.fusion-topbar-logo {
+    padding: 0 10px;
+}
+
+.fusion-topbar-logo-icon {
+    icon-size: 16px;
+}
+
+.fusion-topbar-app-name {
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.fusion-topbar-title {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.62);
+    padding-left: 4px;
+}
+
+.fusion-theme-light .fusion-topbar-title {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+.fusion-topbar .fusion-system-indicators .panel-button {
+    margin: 3px 0;
+    font-size: 13px;
+}
+
+.fusion-topbar .fusion-workspace-indicator {
+    margin: 0 4px;
 }

@@ -1,9 +1,24 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import Shell from 'gi://Shell';
+import GObject from 'gi://GObject';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import { RoundedCornersEffect } from './roundedCorners.js';
+
+// The static glass holds a monitor-sized wallpaper clone. Its size must not leak
+// into the preferred size of content-sized parents (the dock), or the dock would
+// grow to the whole screen and every clone move would trigger another relayout.
+const NoSizeLayout = GObject.registerClass(
+class NoSizeLayout extends Clutter.FixedLayout {
+    vfunc_get_preferred_width() {
+        return [0, 0];
+    }
+
+    vfunc_get_preferred_height() {
+        return [0, 0];
+    }
+});
 
 const BLUR_KEYS = ['blur-enabled', 'blur-mode', 'blur-sigma', 'blur-brightness'];
 
@@ -55,6 +70,15 @@ export class GlassSurface {
             layout_manager: new Clutter.BinLayout(),
         });
 
+        // Brightness is applied by this rounded layer rather than by the blur, so the
+        // square corners of live blur (which can't be clipped round) stay invisible
+        this._dim = new St.Widget({
+            style_class: 'fusion-glass-dim',
+            x_expand: true,
+            y_expand: true,
+        });
+        this.actor.add_child(this._dim);
+
         this._surface = new St.Widget({
             style_class: 'fusion-surface',
             x_expand: true,
@@ -63,7 +87,10 @@ export class GlassSurface {
         this.actor.add_child(this._surface);
 
         this._allocationId = this.actor.connect('notify::allocation', () => this._syncClone());
-        this._settingsIds = this._settings.connectKeys(BLUR_KEYS, () => this._buildGlass());
+        this._settingsIds = this._settings.connectKeys(BLUR_KEYS, () => {
+            this._buildGlass();
+            this._applySurfaceStyle();
+        });
 
         this._buildGlass();
         this._applySurfaceStyle();
@@ -101,6 +128,11 @@ export class GlassSurface {
 
     _applySurfaceStyle() {
         this._surface.set_style(`border-radius: ${this._radius}px; ${this._surfaceStyle}`);
+
+        let dim = this.mode === 'NONE' ? 0 : 1 - this._settings.get('blur-brightness');
+        this._dim.visible = dim > 0.005;
+        this._dim.set_style(
+            `border-radius: ${this._radius}px; background-color: rgba(0, 0, 0, ${dim.toFixed(3)});`);
     }
 
     _buildGlass() {
@@ -111,7 +143,7 @@ export class GlassSurface {
             return;
 
         let sigma = this._settings.get('blur-sigma');
-        let brightness = this._settings.get('blur-brightness');
+        let brightness = 1.0; // see the dim layer
 
         if (mode === 'LIVE') {
             this._glass = new St.Widget({ x_expand: true, y_expand: true });
@@ -122,6 +154,7 @@ export class GlassSurface {
                 x_expand: true,
                 y_expand: true,
                 clip_to_allocation: true,
+                layout_manager: new NoSizeLayout(),
             });
             this._mask = new RoundedCornersEffect(this._radius);
             this._glass.add_effect_with_name('fusion-corners', this._mask);

@@ -4,7 +4,12 @@ A modern, customizable panel replacement for GNOME Shell with a floating taskbar
 
 ## Overview
 
-Fusion Panel replaces the default GNOME top panel with a minimal, floating-style panel that provides:
+Fusion Panel replaces the default GNOME top panel. It has two layouts:
+
+- **Dock** (default): a thin translucent top bar (logo, focused app name and its menu, window title, status icons, clock) plus a floating, centred dock with macOS-style magnification
+- **Panel**: a single full-width (or floating) bar with taskbar and status icons
+
+Features:
 
 - Customizable position (top or bottom of screen)
 - Floating panel effect with adjustable margin
@@ -57,6 +62,10 @@ fusion-panel@kushalshah0/
 ├── metadata.json               # Extension metadata
 ├── panel/
 │   ├── panelManager.js         # Panel creation, layout, multi-monitor, auto-hide
+│   ├── topBar.js              # Top bar (Dock layout)
+│   ├── dock.js                # Floating dock (Dock layout)
+│   ├── dockItem.js            # Non-app dock icons (Applications button, ...)
+│   ├── magnifier.js           # Dock magnification
 │   ├── taskbar.js             # App icons, favorites, running apps, DnD, badges
 │   ├── clock.js               # Clock widget with format support
 │   ├── systemIndicators.js    # System tray reparenting
@@ -149,6 +158,14 @@ All settings are stored in GSettings and can be configured via the Preferences w
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
+| `layout-mode` | string | "DOCK" | DOCK (top bar + dock) or PANEL (single bar) |
+| `dock-icon-size` | int | 48 | Dock icon size |
+| `dock-magnification` | double | 1.6 | Magnification under the pointer (1.0 = off) |
+| `dock-margin` | int | 8 | Gap between dock and screen edge |
+| `dock-border-radius` | int | 20 | Dock corner radius |
+| `dock-show-apps-button` | boolean | true | Applications button in the dock |
+| `topbar-height` | int | 30 | Top bar height |
+| `topbar-show-window-title` | boolean | true | Window title next to the app name |
 | `panel-position` | string | "BOTTOM" | Panel position: TOP or BOTTOM |
 | `panel-height` | int | 48 | Panel height in pixels |
 | `panel-margin` | int | 0 | Side margin for floating effect |

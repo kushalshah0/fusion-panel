@@ -36,6 +36,11 @@ class AppIconButton extends St.Button {
         let iconSize = options.iconSize ?? settings.get('icon-size');
         this._iconSize = iconSize;
 
+        // With magnification the icon is rendered at its largest size and scaled
+        // down at rest, so it stays crisp when it grows
+        this._maxScale = Math.max(options.maxScale ?? 1, 1);
+        this._scale = 1;
+
         // Main container
         this._mainBox = new St.BoxLayout({
             vertical: true,
@@ -51,15 +56,21 @@ class AppIconButton extends St.Button {
             x_align: Clutter.ActorAlign.CENTER,
         });
 
-        this._icon = app.create_icon_texture(iconSize);
-        this._icon.set_position(2, 2);
+        let renderSize = Math.round(iconSize * this._maxScale);
+        this._icon = app.create_icon_texture(renderSize);
+        this._icon.set_size(renderSize, renderSize);
+        this._icon.set_pivot_point(0.5, 1.0);
+        this._icon.set_position(
+            Math.round((iconSize + 4 - renderSize) / 2),
+            iconSize + 2 - renderSize);
+        this._icon.set_scale(1 / this._maxScale, 1 / this._maxScale);
         this._iconContainer.add_child(this._icon);
 
         if (badgeManager && settings.get('show-app-badges')) {
             this._badgeWidget = badgeManager.createBadgeWidget(app.get_id());
-            this._badgeWidget.set_position(iconSize - 8, -2);
             this._iconContainer.add_child(this._badgeWidget);
         }
+        this._positionOverlays();
 
         this._mainBox.add_child(this._iconContainer);
 
@@ -71,7 +82,7 @@ class AppIconButton extends St.Button {
         this._mainBox.add_child(this._indicator);
 
         this.set_child(this._mainBox);
-        this.set_style(`margin: 0 ${settings.get('icon-margin')}px;`);
+        this.set_style(`margin: 0 ${options.iconMargin ?? settings.get('icon-margin')}px;`);
 
         this.updateRunningState();
 
@@ -87,6 +98,50 @@ class AppIconButton extends St.Button {
 
     get app() {
         return this._app;
+    }
+
+    hideTooltip() {
+        this._tooltip?.hide();
+    }
+
+    get baseIconSize() {
+        return this._iconSize;
+    }
+
+    get magnification() {
+        return this._scale;
+    }
+
+    // scale: 1 = rest, up to maxScale. Neighbours make room through the margins.
+    setMagnification(scale) {
+        scale = Math.min(Math.max(scale, 1), this._maxScale);
+        // Skip tiny steps, but always land exactly on rest size
+        if (scale === this._scale || (scale !== 1 && Math.abs(scale - this._scale) < 0.001))
+            return;
+
+        this._scale = scale;
+        let visual = scale / this._maxScale;
+        this._icon.set_scale(visual, visual);
+
+        let extra = Math.round((this._iconSize + 4) * (scale - 1) / 2);
+        this._iconContainer.margin_left = extra;
+        this._iconContainer.margin_right = extra;
+
+        this._positionOverlays();
+        this._tooltip?.reposition(this._iconSize * (scale - 1));
+    }
+
+    // Badge follows the top-right corner of the (possibly magnified) icon
+    _positionOverlays() {
+        if (!this._badgeWidget)
+            return;
+
+        let size = this._iconSize * this._scale;
+        let center = (this._iconSize + 4) / 2;
+        let bottom = this._iconSize + 2;
+        this._badgeWidget.set_position(
+            Math.round(center + size / 2 - 11),
+            Math.round(bottom - size - 3));
     }
 
     get icon() {
@@ -180,13 +235,12 @@ class AppIconButton extends St.Button {
         this._contextMenu.popup();
     }
 
+    // Name label first; for running apps the preview replaces it after a moment
     _onHoverChanged() {
         if (this.hover) {
-            let hasWindows = this._getWindows().length > 0;
-            if (hasWindows && this._settings.get('show-window-previews'))
+            this._tooltip.show();
+            if (this._getWindows().length > 0)
                 this._previewManager?.showPreview(this._app, this);
-            else
-                this._tooltip.show();
         } else {
             this._previewManager?.scheduleHide();
             this._tooltip.hide();

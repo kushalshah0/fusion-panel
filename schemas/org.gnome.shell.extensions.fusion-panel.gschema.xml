@@ -9,8 +9,50 @@
         <choice value='PANEL'/>
         <choice value='DOCK'/>
       </choices>
-      <default>'PANEL'</default>
+      <default>'DOCK'</default>
       <summary>Layout: PANEL (single full-width bar) or DOCK (top bar and floating dock)</summary>
+    </key>
+
+    <!-- ===== Dock (DOCK layout) ===== -->
+    <key name="dock-icon-size" type="i">
+      <range min="24" max="96"/>
+      <default>48</default>
+      <summary>Dock icon size</summary>
+    </key>
+
+    <key name="dock-magnification" type="d">
+      <range min="1.0" max="2.5"/>
+      <default>1.6</default>
+      <summary>Dock magnification on hover (1.0 = off)</summary>
+    </key>
+
+    <key name="dock-margin" type="i">
+      <range min="0" max="40"/>
+      <default>8</default>
+      <summary>Gap between the dock and the screen edge</summary>
+    </key>
+
+    <key name="dock-border-radius" type="i">
+      <range min="0" max="40"/>
+      <default>20</default>
+      <summary>Dock corner radius</summary>
+    </key>
+
+    <key name="dock-show-apps-button" type="b">
+      <default>true</default>
+      <summary>Show the Applications button in the dock</summary>
+    </key>
+
+    <!-- ===== Top bar (DOCK layout) ===== -->
+    <key name="topbar-height" type="i">
+      <range min="22" max="48"/>
+      <default>30</default>
+      <summary>Top bar height</summary>
+    </key>
+
+    <key name="topbar-show-window-title" type="b">
+      <default>true</default>
+      <summary>Show the focused window's title next to the app name</summary>
     </key>
 
     <!-- ===== Panel Settings ===== -->
