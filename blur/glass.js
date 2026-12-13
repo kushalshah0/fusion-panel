@@ -227,11 +227,17 @@ export class GlassSurface {
         if (actor !== this._trackedActor)
             return;
 
-        x += actor.x + actor.translation_x;
-        y += actor.y + actor.translation_y;
+        // Allocation, not x/y: the dock is placed by a constraint
+        let box = actor.get_allocation_box();
+        x += box.x1 + actor.translation_x;
+        y += box.y1 + actor.translation_y;
 
-        this._holder.set_size(monitor.width, monitor.height);
-        this._holder.set_position(Math.round(monitor.x - x), Math.round(monitor.y - y));
+        if (this._holder.width !== monitor.width || this._holder.height !== monitor.height)
+            this._holder.set_size(monitor.width, monitor.height);
+        // Translation, not position: this runs from allocation signals, where a
+        // relayout request would be dropped and leave the blur misaligned
+        this._holder.translation_x = Math.round(monitor.x - x);
+        this._holder.translation_y = Math.round(monitor.y - y);
     }
 
     _destroyGlass() {

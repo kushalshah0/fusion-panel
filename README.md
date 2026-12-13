@@ -256,6 +256,18 @@ journalctl -f -o cat | grep "Fusion Panel"
 
 Enable debugging in extension.js by adding more log statements.
 
+### Testing
+
+`tests/visual-test.sh` runs a headless GNOME Shell and plays through every
+feature with a virtual pointer and keyboard (34 checks), with a live viewer
+window. Settings stay in memory, so your desktop and dconf are untouched.
+Screenshots and a video of the run end up in `/tmp/fusion-visual`.
+
+```bash
+tests/visual-test.sh            # needs cvlc and ffmpeg for the media check
+KEEP=1 tests/visual-test.sh     # keep the viewer open afterwards
+```
+
 ## Compatibility
 
 - Tested on GNOME Shell 45, 46, 47

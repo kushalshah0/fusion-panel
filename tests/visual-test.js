@@ -1,0 +1,355 @@
+// Visual end-to-end test, evaluated inside a headless GNOME Shell by
+// visual-test.sh. Drives a virtual pointer and keyboard so every step is
+// visible, and reports to globalThis.FT_STATE.
+(async () => {
+    const { GLib, Gio, Clutter, St, Shell, Meta } = imports.gi;
+    const UUID = 'fusion-panel@kushalshah0';
+    const SHOTS = GLib.getenv('FT_SHOTS') || '/tmp/fusion-visual';
+    const state = globalThis.FT_STATE = { done: false, results: [] };
+
+    const ext = Main.extensionManager.lookup(UUID);
+    const S = ext.stateObj.getSettings();
+    const pm = () => Main.extensionManager.lookup(UUID).stateObj._panelManager;
+    const dock = () => pm().docks[0];
+    const buttons = () => dock().appButtons;
+    const button = id => buttons().find(b => b.app.get_id() === id);
+    const monitor = Main.layoutManager.primaryMonitor;
+
+    const seat = Clutter.get_default_backend().get_default_seat();
+    const ptr = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+    const kbd = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    const now = () => GLib.get_monotonic_time();
+    let pos = [monitor.width / 2, monitor.height / 2];
+    let shotNo = 0;
+
+    const banner = new St.Label({ style: 'color: white; font-size: 15px; font-weight: bold; padding: 8px 16px; border-radius: 10px;' });
+    Main.layoutManager.addTopChrome(banner);
+    banner.set_position(20, 44);
+    const baseStyle = banner.style;
+    const say = (text, color = 'rgba(40,40,60,0.92)') => {
+        banner.text = text;
+        banner.style = `${baseStyle} background-color: ${color};`;
+        banner.get_parent()?.set_child_above_sibling(banner, null);
+    };
+
+    const sleep = ms => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { r(); return GLib.SOURCE_REMOVE; }));
+    const until = async (fn, ms = 6000) => {
+        for (let t = 0; t < ms; t += 100) {
+            try { if (fn()) return true; } catch (e) {}
+            await sleep(100);
+        }
+        return false;
+    };
+    const check = async (name, ok, info = '') => {
+        state.results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? `  (${info})` : ''}`);
+        say(`${ok ? '✔' : '✘'} ${name}`, ok ? 'rgba(30,140,70,0.92)' : 'rgba(190,30,40,0.92)');
+        await sleep(900);
+    };
+    const step = async text => { say(`▶ ${text}`); await sleep(700); };
+
+    const move = async (x, y, ms = 500) => {
+        let [sx, sy] = pos, n = Math.max(1, Math.round(ms / 16));
+        for (let i = 1; i <= n; i++) {
+            let t = i / n, e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+            ptr.notify_absolute_motion(now(), sx + (x - sx) * e, sy + (y - sy) * e);
+            await sleep(16);
+        }
+        pos = [x, y];
+    };
+    const center = a => {
+        let [x, y] = a.get_transformed_position(), [w, h] = a.get_transformed_size();
+        return [x + w / 2, y + h / 2];
+    };
+    // Magnified neighbours shift icons while the pointer travels: re-aim
+    const hover = async (a, ms) => {
+        await move(...center(a), ms);
+        await sleep(150);
+        await move(...center(a), 120);
+    };
+    const press = b => ptr.notify_button(now(), b, Clutter.ButtonState.PRESSED);
+    const release = b => ptr.notify_button(now(), b, Clutter.ButtonState.RELEASED);
+    const click = async (b = Clutter.BUTTON_PRIMARY) => { press(b); await sleep(70); release(b); await sleep(250); };
+    const key = async (...syms) => {
+        syms.forEach(k => kbd.notify_keyval(now(), k, Clutter.KeyState.PRESSED));
+        await sleep(60);
+        [...syms].reverse().forEach(k => kbd.notify_keyval(now(), k, Clutter.KeyState.RELEASED));
+        await sleep(300);
+    };
+    const away = () => move(monitor.width / 2, monitor.height * 0.4, 400);
+
+    const shot = name => new Promise(resolve => {
+        let file = `${SHOTS}/${String(++shotNo).padStart(2, '0')}-${name}.png`;
+        Gio.DBus.session.call('org.gnome.Shell.Screenshot', '/org/gnome/Shell/Screenshot',
+            'org.gnome.Shell.Screenshot', 'Screenshot', new GLib.Variant('(bbs)', [true, false, file]),
+            null, Gio.DBusCallFlags.NONE, -1, null, () => resolve());
+    });
+    const openPopups = () => Main.uiGroup.get_children()
+        .filter(a => a.visible && (a.style_class || '').includes('popup-menu-boxpointer'));
+    const windowsOf = id => Shell.AppSystem.get_default().lookup_app(id)?.get_windows() ?? [];
+    const launch = async id => {
+        Shell.AppSystem.get_default().lookup_app(id).activate();
+        // First start of an app can take ~30s here (D-Bus activation timeouts)
+        return until(() => windowsOf(id).length > 0, 45000);
+    };
+    const launcherEntry = (appId, props) => Gio.DBus.session.emit_signal(null, '/fusion/visualtest',
+        'com.canonical.Unity.LauncherEntry', 'Update',
+        new GLib.Variant('(sa{sv})', [`application://${appId}`, props]));
+
+    const NAUTILUS = 'org.gnome.Nautilus.desktop';
+    const CALC = 'org.gnome.Calculator.desktop';
+    const EDITOR = 'org.gnome.font-viewer.desktop';
+    let vlc = null;
+
+    try {
+        // ---------- Layout ----------
+        await step('Switching to Dock layout');
+        global.settings.set_strv('favorite-apps', [NAUTILUS, CALC]);
+        S.set_string('layout-mode', 'DOCK');
+        S.set_boolean('dock-show-documents', true);
+        S.set_boolean('show-desktop-hot-corner', true);
+        // Settings rebuild the dock on idle: wait for the new one to be laid out
+        await sleep(500);
+        await until(() => dock()?._box.mapped &&
+            Number.isFinite(dock()._box.get_transformed_position()[0]));
+        await sleep(1200);
+        let [bx] = dock()._box.get_transformed_position(), [bw, bh] = dock()._box.get_transformed_size();
+        await check('Dock is floating and centered',
+            bw < monitor.width * 0.8 && Math.abs(bx + bw / 2 - monitor.width / 2) < 3,
+            `${Math.round(bw)}x${Math.round(bh)}px`);
+        await check('Top bar is shown', !!pm()._topBar);
+        await shot('dock');
+
+        // ---------- Launching ----------
+        await step('Launching Calculator (pinned)');
+        await check('Calculator window opened', await launch(CALC));
+        await check('Pinned icon shows running dot',
+            await until(() => button(CALC).has_style_class_name('running')));
+
+        await step('Launching Fonts (not pinned): icon should grow in');
+        await check('Fonts window opened', await launch(EDITOR));
+        await check('New icon appears after the pinned apps',
+            await until(() => buttons().indexOf(button(EDITOR)) >= 2));
+        await sleep(600);
+        await shot('launched');
+
+        // ---------- Magnification, tooltips, previews ----------
+        await step('Sweeping the pointer across the dock (magnification)');
+        let list = buttons(), maxScale = 1;
+        await hover(list[0], 600);
+        for (let b of list) {
+            await hover(b, 350);
+            maxScale = Math.max(maxScale, ...buttons().map(x => x._scale));
+            if (b === list[1])
+                await shot('magnified');
+        }
+        await check('Icons magnify under the pointer', maxScale > 1.2, `max ${maxScale.toFixed(2)}x`);
+        await away();
+        await sleep(700);
+        await check('Icons settle back after leaving', buttons().every(b => b._scale < 1.01));
+
+        await step('Hovering Files: name tooltip');
+        await hover(button(NAUTILUS), 400);
+        await check('Tooltip appears', await until(() => button(NAUTILUS)._tooltip?.visible, 2500));
+        await shot('tooltip');
+
+        await step('Hovering running Calculator: preview replaces the tooltip');
+        await hover(button(CALC), 400);
+        await check('Window preview appears',
+            await until(() => pm()._previewManager?._previewPopup?.visible, 2500));
+        await shot('preview');
+        await away();
+        await sleep(600);
+
+        // ---------- Click and minimize ----------
+        await step('Clicking the focused Fonts icon: minimize, then restore');
+        let editorWin = windowsOf(EDITOR)[0];
+        Main.activateWindow(editorWin);
+        await hover(button(EDITOR), 400);
+        await click();
+        await check('Click on the focused app minimizes it', await until(() => editorWin.minimized, 2000));
+        let [ok, rect] = editorWin.get_icon_geometry();
+        let [ix] = button(EDITOR).get_transformed_position();
+        await check('Minimize animation targets the dock icon', ok && Math.abs(rect.x - ix) < 40);
+        await click();
+        await check('Clicking again restores and focuses it',
+            await until(() => !editorWin.minimized && global.display.focus_window === editorWin, 2000));
+
+        // ---------- Menus ----------
+        await step('Right-clicking Calculator: app menu');
+        await hover(button(CALC), 300);
+        await click(Clutter.BUTTON_SECONDARY);
+        await check('Context menu opens', await until(() => button(CALC)._contextMenu?.menu?.isOpen, 2000));
+        await shot('context-menu');
+        await key(Clutter.KEY_Escape);
+        await check('Escape closes it', !button(CALC)._contextMenu?.menu?.isOpen);
+
+        let extras = dock()._extraItems;
+        let downloads = extras.find(i => i.has_style_class_name('fusion-dock-stack'));
+        let trash = extras.find(i => i.has_style_class_name('fusion-dock-trash'));
+        await check('Downloads, Documents and Trash are in the dock',
+            extras.length === 3 && !!downloads && !!trash);
+
+        await step('Clicking Downloads: stack of recent files');
+        await hover(downloads, 500);
+        await click();
+        await check('Stack opens', await until(() => openPopups().length > 0, 2000),
+            `${downloads.entries.length} files`);
+        await shot('downloads-stack');
+        await key(Clutter.KEY_Escape);
+        await sleep(300);
+
+        // ---------- Trash ----------
+        await step('Trashing a test file: Trash icon should fill');
+        let before = trash.itemCount;
+        let testFile = Gio.File.new_for_path(`${GLib.get_home_dir()}/.fusion-visual-test.txt`);
+        testFile.replace_contents('fusion panel visual test', null, false, Gio.FileCreateFlags.NONE, null);
+        testFile.trash(null);
+        await check('Trash count updates', await until(() => trash.itemCount === before + 1, 4000),
+            `${before} → ${trash.itemCount}`);
+        await hover(trash, 500);
+        await click(Clutter.BUTTON_SECONDARY);
+        await check('Trash menu opens', await until(() => openPopups().length > 0, 2000));
+        await shot('trash-menu');
+        await key(Clutter.KEY_Escape);
+
+        await step('Dragging Nautilus onto the Trash: unpins it');
+        const pinned = id => global.settings.get_strv('favorite-apps').includes(id);
+        await hover(button(NAUTILUS), 500);
+        press(Clutter.BUTTON_PRIMARY);
+        await sleep(150);
+        await move(pos[0] + 20, pos[1] - 20, 300);
+        await hover(trash, 1200);
+        await sleep(300);
+        release(Clutter.BUTTON_PRIMARY);
+        await check('Pinned app removed by dropping on Trash', await until(() => !pinned(NAUTILUS), 3000));
+        await away();
+        global.settings.set_strv('favorite-apps', [NAUTILUS, CALC]);
+        await sleep(800);
+
+        // ---------- Badges and progress ----------
+        await step('App reports 5 unread and a download in progress');
+        launcherEntry(CALC, {
+            'count': new GLib.Variant('x', 5), 'count-visible': new GLib.Variant('b', true),
+            'progress': new GLib.Variant('d', 0), 'progress-visible': new GLib.Variant('b', true),
+        });
+        for (let i = 0; i <= 10; i++) {
+            launcherEntry(CALC, { 'progress': new GLib.Variant('d', i / 10) });
+            await sleep(180);
+            if (i === 6)
+                await shot('badge-progress');
+        }
+        let calc = button(CALC);
+        await check('Badge shows the count', calc._badgeWidget?.visible && calc._badgeWidget.text === '5');
+        let fill = calc._progressWidget?.get_child_at_index(0);
+        await check('Progress bar fills', calc._progressWidget?.visible && fill.width >= calc._progressWidget.width - 1);
+        launcherEntry(CALC, {
+            'count-visible': new GLib.Variant('b', false), 'progress-visible': new GLib.Variant('b', false),
+        });
+        await check('Badge and bar clear', await until(() => !calc._badgeWidget.visible && !calc._progressWidget.visible, 2000));
+
+        // ---------- Super+N ----------
+        await step('Super+2 brings back the minimized Calculator');
+        let calcWin = windowsOf(CALC)[0];
+        calcWin.minimize();
+        await sleep(600);
+        await key(Clutter.KEY_Super_L, Clutter.KEY_2);
+        await check('Super+2 restores and focuses it',
+            await until(() => !calcWin.minimized && global.display.focus_window === calcWin, 2500));
+
+        // ---------- Now playing ----------
+        await step('Playing a (silent) track in VLC: now playing');
+        vlc = Gio.Subprocess.new(['cvlc', '--control', 'dbus', '--loop', `${SHOTS}/Fusion Test Track.wav`],
+            Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
+        // VLC started without a window doesn't autoplay here: start it over MPRIS
+        await until(() => Gio.DBus.session.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
+            'org.freedesktop.DBus', 'NameHasOwner', new GLib.Variant('(s)', ['org.mpris.MediaPlayer2.vlc']),
+            null, Gio.DBusCallFlags.NONE, -1, null).deep_unpack()[0], 10000);
+        Gio.DBus.session.call('org.mpris.MediaPlayer2.vlc', '/org/mpris/MediaPlayer2',
+            'org.mpris.MediaPlayer2.Player', 'Play', null, null, Gio.DBusCallFlags.NONE, -1, null, null);
+        let media = pm()._topBar._media;
+        await check('Track shows in the top bar', await until(() => media.actor.visible, 10000),
+            media._label.text);
+        await hover(media.actor, 600);
+        await click();
+        await check('Media controls open', await until(() => media._menu.menu.isOpen, 2000));
+        await shot('now-playing');
+        await hover(media._menu._playButton, 400);
+        await click();
+        await check('Pause button pauses the player', await until(() => media.player?.status === 'Paused', 3000));
+        await key(Clutter.KEY_Escape);
+        await check('Paused track is dimmed', media.actor.has_style_pseudo_class('paused'));
+
+        // ---------- Show desktop ----------
+        await step('Pushing the pointer into the bottom-right corner');
+        let normal = () => global.get_window_actors().map(a => a.meta_window)
+            .filter(w => w.get_window_type() === Meta.WindowType.NORMAL);
+        await move(monitor.width - 1, monitor.height - 1, 700);
+        await check('All windows hide (show desktop)', await until(() => normal().every(w => w.minimized), 2000));
+        await shot('show-desktop');
+        await move(monitor.width - 60, monitor.height - 200, 400);
+        await move(monitor.width - 1, monitor.height - 1, 500);
+        await check('Second touch brings them back', await until(() => normal().every(w => !w.minimized), 2000));
+        await away();
+
+        // ---------- Theme and layouts ----------
+        await step('Switching GNOME to light style');
+        let iface = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+        let hasLight = () => {
+            for (let a = dock()._box; a; a = a.get_parent()) {
+                if (a.has_style_class_name?.('fusion-theme-light'))
+                    return true;
+            }
+            return false;
+        };
+        iface.set_string('color-scheme', 'prefer-light');
+        await check('Dock follows light style', await until(hasLight, 3000));
+        await shot('light');
+        iface.set_string('color-scheme', 'prefer-dark');
+        await sleep(800);
+
+        await step('Switching to classic full-width panel');
+        S.set_string('layout-mode', 'PANEL');
+        await check('Classic panel spans the screen', await until(() => {
+            let p = pm()._panels[0]?.getPanelActor?.();
+            return p?.mapped && Math.abs(p.width - monitor.width) < 2 && pm().docks.length === 0;
+        }, 4000));
+        await shot('classic-panel');
+        S.set_string('layout-mode', 'DOCK');
+        await until(() => dock()?._box.mapped, 4000);
+        await sleep(800);
+
+        // ---------- Disable ----------
+        await step('Disabling the extension');
+        await Main.extensionManager.disableExtension(UUID);
+        await sleep(1000);
+        let leftovers = [];
+        let walk = a => {
+            if (a !== banner && (/fusion/i.test(a.style_class || '') || /^fusion/.test(a.name || '')))
+                leftovers.push(a.style_class || a.name);
+            a.get_children().forEach(walk);
+        };
+        walk(global.stage);
+        await check('Nothing left behind after disable', leftovers.length === 0, leftovers.slice(0, 3).join(', '));
+        await check('GNOME top bar is back', Main.panel.visible && Main.panel.mapped);
+        await shot('disabled');
+    } catch (e) {
+        state.results.push(`FAIL  test crashed: ${e}\n${e.stack}`);
+    } finally {
+        vlc?.force_exit();
+        // Only our own test file leaves the trash
+        try {
+            let trashDir = Gio.File.new_for_uri('trash:///');
+            let en = trashDir.enumerate_children('standard::name,standard::display-name', 0, null);
+            let info;
+            while ((info = en.next_file(null))) {
+                if (info.get_display_name().startsWith('.fusion-visual-test'))
+                    trashDir.get_child(info.get_name()).delete(null);
+            }
+        } catch (e) {}
+        let failed = state.results.filter(r => r.startsWith('FAIL')).length;
+        say(failed ? `${failed} check(s) failed` : `All ${state.results.length} checks passed`,
+            failed ? 'rgba(190,30,40,0.92)' : 'rgba(30,140,70,0.92)');
+        state.done = true;
+    }
+})();
+'started';

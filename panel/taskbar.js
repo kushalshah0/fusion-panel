@@ -568,8 +568,11 @@ export class Taskbar {
         ];
     }
 
+    // In on-screen order (a re-pinned app is last in the map, not in the bar);
+    // icons still animating out aren't in the map, so they're skipped
     get buttons() {
-        return [...this._appButtons.values()];
+        let live = new Set(this._appButtons.values());
+        return this.actor?.get_children().filter(c => live.has(c)) ?? [];
     }
 
     // Coalesce bursts of signals (an app start emits several) into one update

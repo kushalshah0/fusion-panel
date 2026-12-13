@@ -1,5 +1,6 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
+import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { Taskbar } from './taskbar.js';
@@ -60,6 +61,25 @@ class DockAnimator {
         });
     }
 }
+
+// Keeps the dock centred at the bottom of its monitor as part of layout.
+// Moving it from size-change handlers instead re-queues a relayout in the
+// middle of the allocation pass, every frame while icons magnify.
+const DockPlacement = GObject.registerClass(
+class DockPlacement extends Clutter.Constraint {
+    _init(monitor) {
+        super._init();
+        this._monitor = monitor;
+    }
+
+    vfunc_update_allocation(actor, box) {
+        let m = this._monitor;
+        let [width, height] = box.get_size();
+        box.set_origin(
+            Math.round(m.x + (m.width - width) / 2),
+            m.y + m.height - height);
+    }
+});
 
 /**
  * Floating, centred macOS-style dock for one monitor.
@@ -193,10 +213,7 @@ export class Dock {
         this._glass.trackActor(this._zone);
 
         this._zoneIds = [
-            this._zone.connect('notify::width', () => this._reposition()),
-            this._zone.connect('notify::height', () => this._reposition()),
             this._zone.connect('notify::hover', () => this._onHoverChanged()),
-            this._zone.connect('notify::x', () => this._taskbar?.updateIconGeometries()),
             this._zone.connect('notify::allocation', () => this._taskbar?.updateIconGeometries()),
         ];
         this._glassHeightId = this._glass.actor.connect('notify::height', () => this._updateStrut());
@@ -214,7 +231,7 @@ export class Dock {
         this._autoHide.setPopupCheck(() => this._previewManager?.isOpen);
         this._autoHide.enable();
 
-        this._reposition();
+        this._zone.add_constraint(new DockPlacement(monitor));
 
         // Entrance
         this._zone.translation_y = 200;
@@ -287,16 +304,6 @@ export class Dock {
         return natHeight + this._glass.actor.margin_bottom;
     }
 
-    _reposition() {
-        if (!this._zone || !this._monitor)
-            return;
-
-        let m = this._monitor;
-        this._zone.set_position(
-            Math.round(m.x + (m.width - this._zone.width) / 2),
-            m.y + m.height - this._zone.height);
-    }
-
     // Reserve space so maximized windows stop above the dock
     _createStrut() {
         this._strut = new Clutter.Actor({ reactive: false });
@@ -305,6 +312,9 @@ export class Dock {
             affectsInputRegion: false,
             trackFullscreen: true,
         });
+        // Drag and drop picks non-reactive actors too: keep the strut under
+        // the dock so drops reach the icons and the Trash
+        this._strut.get_parent()?.set_child_below_sibling(this._strut, this._zone);
         this._updateStrut();
     }
 

@@ -70,8 +70,17 @@ class Player {
     }
 
     get title() {
-        let title = this._metadata().get('xesam:title');
-        return typeof title === 'string' ? title : '';
+        let meta = this._metadata();
+        let title = meta.get('xesam:title');
+        if (typeof title === 'string' && title)
+            return title;
+
+        // Untagged media has no title: MPRIS says to show the file name
+        let url = meta.get('xesam:url');
+        if (typeof url !== 'string' || !url)
+            return '';
+        let path = GLib.uri_unescape_string(url, null) ?? url;
+        return GLib.path_get_basename(path.replace(/[?#].*$/, '')).replace(/\.[^.]+$/, '');
     }
 
     get artist() {
