@@ -788,3 +788,50 @@
     background-color: transparent;
     border-color: #303030;
 }
+
+/* Window previews in the dash-to-panel style: flat, panel-coloured cards
+   cut to the window size, app icon and title on top */
+.fusion-preview-app-icon {
+    margin-right: 2px;
+}
+
+.fusion-preview-popup.fusion-desktop-style {
+    background-color: rgba(19, 19, 19, 0.92);
+    border: none;
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    padding: 4px;
+    spacing: 4px;
+}
+
+.fusion-preview-popup.fusion-desktop-style.fusion-theme-light {
+    background-color: rgba(246, 246, 246, 0.95);
+}
+
+.fusion-preview-popup.fusion-desktop-style .fusion-preview-thumbnail {
+    border-radius: 8px;
+    padding: 4px 6px 8px 6px;
+}
+
+.fusion-preview-popup.fusion-desktop-style .fusion-preview-thumb-box {
+    spacing: 8px;
+}
+
+.fusion-preview-popup.fusion-desktop-style .fusion-preview-title-bar {
+    padding: 4px 0 0 0;
+    min-height: 22px;
+}
+
+.fusion-preview-popup.fusion-desktop-style .fusion-preview-title {
+    font-size: 14px;
+    font-weight: normal;
+}
+
+.fusion-preview-popup.fusion-desktop-style .fusion-preview-clone-container {
+    border-radius: 4px;
+}
+
+/* Hovering the focused app keeps its highlight, as dash-to-panel does */
+.fusion-app-button.fusion-desktop-button.focused:hover {
+    background-color: rgba(238, 238, 238, 0.25);
+}

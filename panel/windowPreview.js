@@ -10,7 +10,7 @@ const GAP = 10;
 
 const WindowThumbnail = GObject.registerClass(
 class WindowThumbnail extends St.Button {
-    _init(metaWindow, previewWidth, previewHeight, onActivated) {
+    _init(metaWindow, previewWidth, previewHeight, onActivated, app = null) {
         super._init({
             style_class: 'fusion-preview-thumbnail',
             reactive: true,
@@ -51,32 +51,43 @@ class WindowThumbnail extends St.Button {
             metaWindow.delete(global.get_current_time());
         });
 
+        if (app) {
+            titleBar.add_child(new St.Icon({
+                gicon: app.get_icon(),
+                icon_size: 16,
+                style_class: 'fusion-preview-app-icon',
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
         titleBar.add_child(title);
         titleBar.add_child(closeButton);
         box.add_child(titleBar);
 
-        // Live window clone
+        // Live window clone. The thumbnail is only as big as the window, and
+        // the title is cut to its width (dash-to-panel style)
         let windowActor = metaWindow.get_compositor_private();
-        let cloneContainer = new St.Widget({
-            style_class: 'fusion-preview-clone-container',
-            width: previewWidth,
-            height: previewHeight,
-        });
-
+        let [thumbWidth, thumbHeight] = [previewWidth, previewHeight];
+        let clone = null;
         if (windowActor) {
             let [winWidth, winHeight] = windowActor.get_size();
             let scale = Math.min(previewWidth / winWidth, previewHeight / winHeight, 1.0);
-            let clone = new Clutter.Clone({
+            thumbWidth = Math.max(Math.round(winWidth * scale), 80);
+            thumbHeight = Math.round(winHeight * scale);
+            clone = new Clutter.Clone({
                 source: windowActor,
-                width: winWidth * scale,
-                height: winHeight * scale,
+                width: Math.round(winWidth * scale),
+                height: thumbHeight,
+                x: Math.round((thumbWidth - winWidth * scale) / 2),
             });
-            clone.set_position(
-                Math.round((previewWidth - winWidth * scale) / 2),
-                Math.round((previewHeight - winHeight * scale) / 2)
-            );
-            cloneContainer.add_child(clone);
         }
+        let cloneContainer = new St.Widget({
+            style_class: 'fusion-preview-clone-container',
+            width: thumbWidth,
+            height: thumbHeight,
+        });
+        if (clone)
+            cloneContainer.add_child(clone);
+        titleBar.width = thumbWidth;
 
         box.add_child(cloneContainer);
         this.set_child(box);
@@ -141,8 +152,10 @@ export class WindowPreviewManager {
         let previewWidth = this._settings.get('preview-width');
         let previewHeight = this._settings.get('preview-height');
 
+        let desktopStyle = this._settings.get('layout-mode') === 'PANEL' &&
+            this._settings.get('panel-style') === 'DESKTOP';
         this._previewPopup = new St.BoxLayout({
-            style_class: `fusion-preview-popup ${themeClass()}`,
+            style_class: `fusion-preview-popup ${themeClass()}${desktopStyle ? ' fusion-desktop-style' : ''}`,
             vertical: false,
             reactive: true,
             track_hover: true,
@@ -151,7 +164,7 @@ export class WindowPreviewManager {
 
         windows.forEach(win => {
             this._previewPopup.add_child(new WindowThumbnail(
-                win, previewWidth, previewHeight, () => this.hidePreview()));
+                win, previewWidth, previewHeight, () => this.hidePreview(), app));
         });
 
         this._previewPopup.connect('notify::hover', () => {

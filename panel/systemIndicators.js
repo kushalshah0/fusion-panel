@@ -175,10 +175,27 @@ export class SystemIndicators {
         Main.layoutManager.panelBox.set_position(monitor.x, y);
         Main.layoutManager.panelBox.set_size(monitor.width, panelHeight);
         this._movedPanelBox = true;
+
+        // GNOME's (empty) panel box reserves its own strip of the screen.
+        // Our panel decides that itself: with auto-hide it must slide over
+        // windows, so the box must not keep a gap there
+        this._setPanelBoxStrut(false);
+    }
+
+    _setPanelBoxStrut(enabled) {
+        let layout = Main.layoutManager;
+        let data = layout._trackedActors?.find(t => t.actor === layout.panelBox);
+        if (!data || data.affectsStruts === enabled)
+            return;
+        data.affectsStruts = enabled;
+        this._panelBoxStrutChanged = !enabled;
+        layout._queueUpdateRegions();
     }
 
     destroy() {
         this._unstackClock();
+        if (this._panelBoxStrutChanged)
+            this._setPanelBoxStrut(true);
 
         this._movedIndicators.forEach(({ indicator, originalParent, originalIndex }) => {
             let container = indicator.container;

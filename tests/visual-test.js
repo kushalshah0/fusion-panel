@@ -411,6 +411,17 @@
             bar?.width === focusedTile?.width && Math.round(barY + bar.height) === Math.round(tileY + focusedTile.height),
             `bell ${bellSize}px, bar ${bar?.width}/${focusedTile?.width}`);
         await shot('dash-to-panel-style');
+        // Auto-hide: windows get the whole screen and the panel slides over them
+        S.set_boolean('auto-hide', true);
+        let fullHeight = () => global.workspace_manager.get_active_workspace()
+            .get_work_area_for_monitor(monitor.index).height === monitor.height;
+        let workAreaFull = await until(fullHeight, 4000);
+        await check('Auto-hide leaves no gap for windows', workAreaFull,
+            `work area ${global.workspace_manager.get_active_workspace().get_work_area_for_monitor(monitor.index).height}/${monitor.height}`);
+        S.set_boolean('auto-hide', false);
+        await until(() => !fullHeight(), 4000);
+        await sleep(600);
+
         S.set_string('panel-style', 'FUSION');
         await until(() => !desk()?.getPanelActor().contains(acts), 4000);
         await sleep(600);
