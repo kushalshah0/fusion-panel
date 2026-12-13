@@ -23,6 +23,7 @@ const PRESETS = {
             'layout-mode': 'PANEL', 'panel-position': 'BOTTOM', 'panel-margin': 8,
             'panel-border-radius': 16, 'panel-height': 52, 'icon-size': 32,
             'blur-enabled': true, 'blur-mode': 'LIVE', 'panel-bg-color': '',
+            'panel-style': 'FUSION',
         },
     },
     desktop: {
@@ -31,9 +32,10 @@ const PRESETS = {
         values: {
             'layout-mode': 'PANEL', 'panel-position': 'BOTTOM', 'panel-margin': 0,
             'panel-border-radius': 0, 'panel-height': 38, 'icon-size': 26,
-            'panel-bg-color': '', 'panel-taskbar-position': 'LEFT',
+            'panel-bg-color': 'rgba(19, 19, 19, 0.4)', 'panel-taskbar-position': 'LEFT',
             'panel-clock-position': 'RIGHT', 'panel-clock-stacked': false,
             'panel-show-start-button': false, 'panel-show-desktop-button': true,
+            'panel-style': 'DESKTOP',
         },
     },
     centered: {
@@ -42,9 +44,10 @@ const PRESETS = {
         values: {
             'layout-mode': 'PANEL', 'panel-position': 'BOTTOM', 'panel-margin': 0,
             'panel-border-radius': 0, 'panel-height': 48, 'icon-size': 30,
-            'panel-bg-color': '', 'panel-taskbar-position': 'CENTER',
+            'panel-bg-color': 'rgba(19, 19, 19, 0.4)', 'panel-taskbar-position': 'CENTER',
             'panel-clock-position': 'RIGHT', 'panel-clock-stacked': true,
             'panel-show-start-button': true, 'panel-show-desktop-button': true,
+            'panel-style': 'DESKTOP',
         },
     },
 };
@@ -379,6 +382,9 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             title: 'Desktop Panel',
             description: 'Used when the layout is Desktop panel. Right-click empty panel space to switch layouts.',
         });
+        itemsGroup.add(this._comboRow(settings, 'panel-style', 'Style',
+            'Dash-to-panel uses GNOME\'s own tray, clock and workspace dots with full-height app tiles',
+            [['DESKTOP', 'Dash-to-panel'], ['FUSION', 'Fusion glass']]));
         itemsGroup.add(this._switchRow(settings, 'panel-show-start-button', 'Start Button',
             'Opens the app grid'));
         itemsGroup.add(this._comboRow(settings, 'panel-taskbar-position', 'Taskbar', '',

@@ -291,6 +291,11 @@
       <summary>Taskbar position in the panel: LEFT or CENTER</summary>
     </key>
 
+    <key name="panel-style" type="s">
+      <default>'FUSION'</default>
+      <summary>Panel look: FUSION (glass, rounded tiles) or DESKTOP (dash-to-panel: GNOME's own tray and dots, full-height tiles, edge indicators)</summary>
+    </key>
+
     <key name="panel-clock-position" type="s">
       <default>'RIGHT'</default>
       <summary>Clock and notifications in the panel: RIGHT or CENTER</summary>

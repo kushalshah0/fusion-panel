@@ -394,6 +394,28 @@
         await check('Start button and apps move to the middle', sx > monitor.width * 0.3);
         await shot('centred-taskbar');
         S.set_string('panel-taskbar-position', 'LEFT');
+
+        await step('Dash-to-panel style');
+        S.set_string('panel-style', 'DESKTOP');
+        let acts = Main.panel.statusArea.activities.container;
+        await until(() => desk()?.getPanelActor().contains(acts) && acts.mapped, 4000);
+        await sleep(800);
+        // Hidden without notifications, so read the size the theme gives it
+        let [, bellSize] = Main.panel.statusArea.dateMenu._indicator.get_theme_node().lookup_length('icon-size', false);
+        let focusedTile = desk().appButtons.find(b => b.has_style_class_name('focused'));
+        let bar = focusedTile?._indicator;
+        let [, tileY] = focusedTile?.get_transformed_position() ?? [0, 0];
+        let [, barY] = bar?.get_transformed_position() ?? [0, 0];
+        await check('GNOME workspace dots, 16px bell, focus bar on the edge',
+            desk().getPanelActor().contains(acts) && bellSize > 0 && bellSize <= 20 &&
+            bar?.width === focusedTile?.width && Math.round(barY + bar.height) === Math.round(tileY + focusedTile.height),
+            `bell ${bellSize}px, bar ${bar?.width}/${focusedTile?.width}`);
+        await shot('dash-to-panel-style');
+        S.set_string('panel-style', 'FUSION');
+        await until(() => !desk()?.getPanelActor().contains(acts), 4000);
+        await sleep(600);
+        await check('Workspace dots go back to GNOME', Main.panel.contains(acts));
+
         S.set_string('layout-mode', 'DOCK');
         await until(() => dock()?._box.mapped, 4000);
         await sleep(800);

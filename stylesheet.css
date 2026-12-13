@@ -696,3 +696,95 @@
     font-size: 11px;
     font-feature-settings: "tnum";
 }
+
+/* ===== DASH-TO-PANEL STYLE (panel-style DESKTOP) =====
+   Measured from dash-to-panel: 46px tiles filling the panel height, a
+   #eeeeee 25% focus highlight, 3px running dots and a full-width bar for
+   the focused app on the panel edge. Tray, clock and workspace dots are
+   drawn by GNOME's own theme (see panelManager.js). */
+.fusion-desktop-style .fusion-surface,
+.fusion-desktop-style.bottom .fusion-surface,
+.fusion-desktop-style.top .fusion-surface {
+    border-width: 0;
+}
+
+.fusion-desktop-style .fusion-panel-left,
+.fusion-desktop-style .fusion-panel-center,
+.fusion-desktop-style .fusion-panel-right {
+    padding: 0;
+    spacing: 0;
+}
+
+.fusion-desktop-style .fusion-panel-right .fusion-system-indicators-native {
+    margin-right: 0;
+}
+
+.fusion-system-indicators-native {
+    spacing: 0;
+}
+
+.fusion-app-button.fusion-desktop-button {
+    padding: 0;
+    border-radius: 8px;
+    transition-duration: 100ms;
+}
+
+.fusion-app-button.fusion-desktop-button:hover {
+    background-color: rgba(238, 238, 236, 0.10);
+}
+
+.fusion-app-button.fusion-desktop-button:active {
+    background-color: rgba(238, 238, 236, 0.18);
+}
+
+.fusion-app-button.fusion-desktop-button.focused {
+    background-color: rgba(238, 238, 238, 0.25);
+}
+
+.fusion-app-button.fusion-desktop-button.focused:hover {
+    background-color: rgba(238, 238, 238, 0.32);
+}
+
+.fusion-desktop-button .fusion-app-indicator {
+    width: 3px;
+    height: 3px;
+    margin: 0;
+    border-radius: 2px;
+    background-color: #f2f2f2;
+}
+
+/* Several windows: two dots */
+.fusion-desktop-button .fusion-app-indicator.multi-window {
+    width: 9px;
+    border-radius: 0;
+    background-color: transparent;
+    border-left: 3px solid #f2f2f2;
+    border-right: 3px solid #f2f2f2;
+}
+
+.fusion-desktop-button .fusion-app-indicator.focused,
+.fusion-desktop-button .fusion-app-indicator.focused.multi-window {
+    width: 0;
+    height: 3px;
+    border: none;
+    border-radius: 0;
+    background-color: #f2f2f2;
+}
+
+.fusion-theme-light .fusion-app-button.fusion-desktop-button:hover {
+    background-color: rgba(0, 0, 0, 0.06);
+}
+
+.fusion-theme-light .fusion-app-button.fusion-desktop-button.focused {
+    background-color: rgba(0, 0, 0, 0.12);
+}
+
+.fusion-theme-light .fusion-desktop-button .fusion-app-indicator,
+.fusion-theme-light .fusion-desktop-button .fusion-app-indicator.focused {
+    background-color: #303030;
+}
+
+.fusion-theme-light .fusion-desktop-button .fusion-app-indicator.multi-window {
+    background-color: transparent;
+    border-color: #303030;
+}

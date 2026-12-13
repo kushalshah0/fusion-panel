@@ -25,7 +25,7 @@ const REBUILD_KEYS = [
     'topbar-height', 'topbar-show-media',
     'dock-show-trash', 'dock-show-downloads', 'dock-show-documents',
     'panel-show-start-button', 'panel-taskbar-position', 'panel-clock-position',
-    'panel-clock-stacked', 'panel-show-desktop-button',
+    'panel-clock-stacked', 'panel-show-desktop-button', 'panel-style',
 ];
 
 // Stacked time/date needs room for two lines
@@ -116,6 +116,16 @@ class PanelInstance {
             x_expand: true,
         });
 
+        // Dash-to-panel style: GNOME's own theme draws the tray, clock and
+        // workspace dots, as it does for dash-to-panel (which reuses the
+        // GNOME panel). The theme only styles them inside an actor named 'panel'
+        let desktopStyle = this._settings.get('panel-style') === 'DESKTOP';
+        if (desktopStyle) {
+            this._panel.add_style_class_name('fusion-desktop-style');
+            box.set({ name: 'panel' });
+            box.set_style(`background-color: transparent; height: ${panelHeight}px;`);
+        }
+
         box.add_child(this._leftBox);
         box.add_child(this._centerBox);
         box.add_child(this._rightBox);
@@ -143,7 +153,13 @@ class PanelInstance {
             (centered ? this._centerBox : this._leftBox).add_child(this._startButton);
         }
 
-        if (this._settings.get('show-workspace-indicator')) {
+        // GNOME's own workspace dots (primary monitor), or ours
+        let gnomeDots = desktopStyle && this._isPrimary &&
+            this._settings.get('show-workspace-indicator') && Main.panel.statusArea.activities;
+        if (gnomeDots) {
+            this._activitiesBox = new St.BoxLayout({ y_align: Clutter.ActorAlign.FILL });
+            this._leftBox.add_child(this._activitiesBox);
+        } else if (this._settings.get('show-workspace-indicator')) {
             this._workspaceIndicator = new WorkspaceIndicator(this._settings);
             this._workspaceIndicator.actor.y_align = Clutter.ActorAlign.CENTER;
             this._leftBox.add_child(this._workspaceIndicator.actor);
@@ -155,9 +171,14 @@ class PanelInstance {
             this._previewManager,
             this._badgeManager,
             this._animator,
-            { monitorIndex: this._monitorIndex, side: panelPosition, separator: false }
+            {
+                monitorIndex: this._monitorIndex, side: panelPosition,
+                // Pinned and open apps run together, like dash-to-panel
+                separator: !desktopStyle, desktopStyle,
+            }
         );
-        this._taskbar.actor.y_align = Clutter.ActorAlign.CENTER;
+        this._taskbar.actor.y_align = desktopStyle
+            ? Clutter.ActorAlign.FILL : Clutter.ActorAlign.CENTER;
         (centered ? this._centerBox : this._leftBox).add_child(this._taskbar.actor);
 
         // === Tray, status, clock and notifications (primary monitor) ===
@@ -169,6 +190,8 @@ class PanelInstance {
                 // A centred taskbar takes the middle, so the clock stays right
                 clockInCenter: clockCentered && !centered,
                 stackedClock: stacked,
+                nativeStyle: desktopStyle,
+                activitiesTarget: gnomeDots ? this._activitiesBox : null,
             });
             this._systemIndicators.centerActor.y_align = Clutter.ActorAlign.CENTER;
             this._systemIndicators.actor.y_align = Clutter.ActorAlign.CENTER;

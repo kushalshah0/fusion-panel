@@ -93,6 +93,7 @@ fusion-panel@kushalshah0/
 
 - **Dock**: macOS-style top bar (app menu, now playing, status, clock) and a floating, magnifying glass dock with stacks and Trash
 - **Desktop panel**: Windows / dash-to-panel style taskbar: start button, apps (left or centred), tray and status icons, a two-line clock that opens the calendar and notifications, and a show desktop button at the end
+- **Dash-to-panel style** (Desktop panel → Style): GNOME's own tray, clock and workspace dots, full-height app tiles with a focus highlight, running dots and a bar on the panel edge for the focused app. It matches dash-to-panel's look, measured side by side
 - Right-click an empty spot on the panel, dock or top bar to switch layouts, toggle auto-hide or open the settings
 - Presets in the settings: macOS Dock, Floating Panel, Desktop Panel, Centred Taskbar
 
@@ -173,6 +174,7 @@ and export/import/reset of all settings.
 | `panel-clock-position` | string | "RIGHT" | Clock and notifications: RIGHT or CENTER |
 | `panel-clock-stacked` | boolean | true | Date under the time (panels 34 px and taller) |
 | `panel-show-desktop-button` | boolean | true | Show desktop button at the end of the panel |
+| `panel-style` | string | FUSION | Desktop panel look: FUSION (glass) or DESKTOP (dash-to-panel) |
 | `dock-icon-size` | int | 48 | Dock icon size |
 | `dock-magnification` | double | 1.6 | Magnification under the pointer (1.0 = off) |
 | `dock-margin` | int | 8 | Gap between dock and screen edge |
@@ -271,7 +273,7 @@ Enable debugging in extension.js by adding more log statements.
 ### Testing
 
 `tests/visual-test.sh` runs a headless GNOME Shell and plays through every
-feature with a virtual pointer and keyboard (42 checks), with a live viewer
+feature with a virtual pointer and keyboard (44 checks), with a live viewer
 window. Settings stay in memory, so your desktop and dconf are untouched.
 Screenshots and a video of the run end up in `/tmp/fusion-visual`.
 

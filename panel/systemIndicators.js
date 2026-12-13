@@ -16,19 +16,26 @@ const PINNED_RIGHT = ['keyboard', 'a11y', 'quickSettings', 'aggregateMenu'];
  * DOCK layout:  everything goes in `actor`, with the clock last (macOS style).
  */
 export class SystemIndicators {
-    constructor(settings, { layout = 'PANEL', clockInCenter = true, stackedClock = false } = {}) {
+    constructor(settings, {
+        layout = 'PANEL', clockInCenter = true, stackedClock = false,
+        nativeStyle = false, activitiesTarget = null,
+    } = {}) {
         this._settings = settings;
         this._layout = layout;
+        this._activitiesTarget = activitiesTarget;
+        // Inside a container named 'panel', GNOME's own theme styles the
+        // buttons (as with dash-to-panel), so ours must stay out of the way
+        let styleClass = nativeStyle ? 'fusion-system-indicators-native' : 'fusion-system-indicators';
         this._clockInCenter = layout === 'PANEL' && clockInCenter;
         this._movedIndicators = [];
 
         this.centerActor = new St.BoxLayout({
-            style_class: 'fusion-system-indicators',
+            style_class: styleClass,
             y_align: Clutter.ActorAlign.CENTER,
         });
 
         this.actor = new St.BoxLayout({
-            style_class: 'fusion-system-indicators',
+            style_class: styleClass,
             y_align: Clutter.ActorAlign.CENTER,
         });
 
@@ -118,9 +125,15 @@ export class SystemIndicators {
             }
         }
 
+        // GNOME's workspace dots: only where asked (desktop panel, left end),
+        // never in the tray
+        if (this._activitiesTarget && statusArea.activities) {
+            moveIndicator('activities', this._activitiesTarget);
+        }
+
         // Third-party / unknown indicators
         for (let name of allKeys) {
-            if (CENTER_NAMES.includes(name) || PINNED_RIGHT.includes(name))
+            if (CENTER_NAMES.includes(name) || PINNED_RIGHT.includes(name) || name === 'activities')
                 continue;
             moveIndicator(name, this.actor);
         }

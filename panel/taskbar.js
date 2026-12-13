@@ -46,12 +46,26 @@ class AppIconButton extends St.Button {
         this._maxScale = Math.max(options.maxScale ?? 1, 1);
         this._scale = 1;
 
+        // Desktop panel (dash-to-panel look): full-height tiles with the
+        // running indicator on the panel edge
+        this._desktopStyle = !!options.desktopStyle;
+
         // Main container
-        this._mainBox = new St.BoxLayout({
-            vertical: true,
-            y_align: Clutter.ActorAlign.CENTER,
-            x_align: Clutter.ActorAlign.CENTER,
-        });
+        this._mainBox = this._desktopStyle
+            ? new St.Widget({
+                layout_manager: new Clutter.BinLayout(),
+                width: iconSize + 20,
+                y_expand: true,
+            })
+            : new St.BoxLayout({
+                vertical: true,
+                y_align: Clutter.ActorAlign.CENTER,
+                x_align: Clutter.ActorAlign.CENTER,
+            });
+        if (this._desktopStyle) {
+            this.add_style_class_name('fusion-desktop-button');
+            this.y_expand = true;
+        }
 
         // Icon container (for badge overlay)
         this._iconContainer = new St.Widget({
@@ -59,6 +73,7 @@ class AppIconButton extends St.Button {
             width: iconSize + 4,
             height: iconSize + 4,
             x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
         });
 
         let renderSize = Math.round(iconSize * this._maxScale);
@@ -88,6 +103,10 @@ class AppIconButton extends St.Button {
         this._indicator = new St.Widget({
             style_class: 'fusion-app-indicator',
             x_align: Clutter.ActorAlign.CENTER,
+            y_align: this._desktopStyle ? Clutter.ActorAlign.END : Clutter.ActorAlign.FILL,
+            // BinLayout only honours the alignment of expanding children
+            x_expand: this._desktopStyle,
+            y_expand: this._desktopStyle,
         });
         this._mainBox.add_child(this._indicator);
 
@@ -437,6 +456,12 @@ class AppIconButton extends St.Button {
         this._setClass('running', count > 0);
         this._setClass('focused', isFocused);
         this._setClass('multi-window', count > 1);
+
+        // The focused app's bar spans the whole tile
+        if (this._desktopStyle) {
+            this._indicator.x_align = isFocused
+                ? Clutter.ActorAlign.FILL : Clutter.ActorAlign.CENTER;
+        }
     }
 
     _setClass(name, enabled) {
