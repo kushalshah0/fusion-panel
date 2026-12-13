@@ -27,13 +27,13 @@ const PRESETS = {
     },
     desktop: {
         title: 'Desktop Panel',
-        subtitle: 'Full-width taskbar with start button, tray, clock and notifications (like dash-to-panel)',
+        subtitle: 'Full-width taskbar with tray, clock, notifications and system menu (like dash-to-panel)',
         values: {
             'layout-mode': 'PANEL', 'panel-position': 'BOTTOM', 'panel-margin': 0,
-            'panel-border-radius': 0, 'panel-height': 44, 'icon-size': 28,
+            'panel-border-radius': 0, 'panel-height': 38, 'icon-size': 26,
             'panel-bg-color': '', 'panel-taskbar-position': 'LEFT',
-            'panel-clock-position': 'RIGHT', 'panel-clock-stacked': true,
-            'panel-show-start-button': true, 'panel-show-desktop-button': true,
+            'panel-clock-position': 'RIGHT', 'panel-clock-stacked': false,
+            'panel-show-start-button': false, 'panel-show-desktop-button': true,
         },
     },
     centered: {

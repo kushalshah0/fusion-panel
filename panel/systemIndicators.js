@@ -125,19 +125,26 @@ export class SystemIndicators {
             moveIndicator(name, this.actor);
         }
 
-        // System indicators at the far right
-        for (let name of PINNED_RIGHT) {
-            if (statusArea[name])
-                moveIndicator(name, this.actor);
-        }
-
-        // Top bar and desktop panel: the clock sits after everything else
-        if (!centerTarget) {
+        // Desktop panel (dash-to-panel): tray, then the clock, then the
+        // system menu at the far right. Top bar: the clock goes last (macOS)
+        let clockBeforeSystem = !centerTarget && this._layout === 'PANEL' &&
+            !!statusArea.quickSettings;
+        const moveClock = () => {
             for (let name of CENTER_NAMES) {
                 if (statusArea[name])
                     moveIndicator(name, this.actor);
             }
+        };
+
+        for (let name of PINNED_RIGHT) {
+            if (clockBeforeSystem && name === 'quickSettings')
+                moveClock();
+            if (statusArea[name])
+                moveIndicator(name, this.actor);
         }
+
+        if (!centerTarget && !clockBeforeSystem)
+            moveClock();
     }
 
     // Classic panel: move GNOME's (hidden) panel box to where our panel is,

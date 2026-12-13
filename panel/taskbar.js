@@ -633,7 +633,8 @@ export class Taskbar {
 
         favorites.forEach(app => place(this._getOrCreateButton(app)));
 
-        if (favorites.length > 0 && running.length > 0) {
+        // The desktop panel runs pinned and open apps together (dash-to-panel)
+        if (favorites.length > 0 && running.length > 0 && this._options.separator !== false) {
             place(this._separator);
         } else if (this._separator.get_parent()) {
             this.actor.remove_child(this._separator);

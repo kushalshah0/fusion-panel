@@ -155,7 +155,7 @@ class PanelInstance {
             this._previewManager,
             this._badgeManager,
             this._animator,
-            { monitorIndex: this._monitorIndex, side: panelPosition }
+            { monitorIndex: this._monitorIndex, side: panelPosition, separator: false }
         );
         this._taskbar.actor.y_align = Clutter.ActorAlign.CENTER;
         (centered ? this._centerBox : this._leftBox).add_child(this._taskbar.actor);
