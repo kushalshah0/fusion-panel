@@ -110,7 +110,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'dock-border-radius', 'dock-margin', 'panel-border-radius', 'panel-margin',
             'panel-height', 'icon-size', 'blur-enabled', 'blur-sigma', 'blur-brightness',
             'panel-show-start-button', 'panel-taskbar-position', 'panel-clock-position',
-            'panel-clock-stacked', 'panel-show-desktop-button',
+            'panel-clock-stacked', 'panel-show-desktop-button', 'panel-style',
+            'panel-hover-radius', 'panel-hover-inset',
         ];
         this._interface = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
         let redraw = () => preview.queue_draw();
@@ -284,6 +285,19 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             }
         }
 
+        // Dash-to-panel style: the first app is focused, so its highlight
+        // shows the corner and inset settings
+        if (!dock && s.get_string('panel-style') === 'DESKTOP') {
+            let inset = s.get_int('panel-hover-inset') * 0.75;
+            this._roundedRect(cr, x - 6, barY + inset, icon + 12, barH - inset * 2,
+                s.get_int('panel-hover-radius') * 0.75);
+            cr.setSourceRGBA(...(light ? [0, 0, 0, 0.12] : [0.93, 0.93, 0.93, 0.25]));
+            cr.fill();
+            cr.setSourceRGBA(...(light ? [0.19, 0.19, 0.19, 1] : [0.95, 0.95, 0.95, 1]));
+            cr.rectangle(x - 6, barY + barH - inset - 2, icon + 12, 2);
+            cr.fill();
+        }
+
         for (let i = 0; i < count; i++) {
             let size = dock ? sizes[i] : icon;
             this._roundedRect(cr, x, baseY + icon - size, size, size, size * 0.24);
@@ -385,6 +399,10 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         itemsGroup.add(this._comboRow(settings, 'panel-style', 'Style',
             'Dash-to-panel uses GNOME\'s own tray, clock and workspace dots with full-height app tiles',
             [['DESKTOP', 'Dash-to-panel'], ['FUSION', 'Fusion glass']]));
+        itemsGroup.add(this._intRow(settings, 'panel-hover-radius', 'Highlight Corners',
+            'Corner radius of hover and focus highlights (dash-to-panel style)', 0, 19, 1));
+        itemsGroup.add(this._intRow(settings, 'panel-hover-inset', 'Highlight Inset',
+            'Space above and below the highlights (dash-to-panel style)', 0, 10, 1));
         itemsGroup.add(this._switchRow(settings, 'panel-show-start-button', 'Start Button',
             'Opens the app grid'));
         itemsGroup.add(this._comboRow(settings, 'panel-taskbar-position', 'Taskbar', '',

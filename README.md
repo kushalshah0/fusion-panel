@@ -175,6 +175,8 @@ and export/import/reset of all settings.
 | `panel-clock-stacked` | boolean | true | Date under the time (panels 34 px and taller) |
 | `panel-show-desktop-button` | boolean | true | Show desktop button at the end of the panel |
 | `panel-style` | string | FUSION | Desktop panel look: FUSION (glass) or DESKTOP (dash-to-panel) |
+| `panel-hover-radius` | int | 8 | Dash-to-panel style: highlight corner radius (0-19) |
+| `panel-hover-inset` | int | 0 | Dash-to-panel style: space above and below highlights (0-10) |
 | `dock-icon-size` | int | 48 | Dock icon size |
 | `dock-magnification` | double | 1.6 | Magnification under the pointer (1.0 = off) |
 | `dock-margin` | int | 8 | Gap between dock and screen edge |
@@ -273,7 +275,7 @@ Enable debugging in extension.js by adding more log statements.
 ### Testing
 
 `tests/visual-test.sh` runs a headless GNOME Shell and plays through every
-feature with a virtual pointer and keyboard (45 checks), with a live viewer
+feature with a virtual pointer and keyboard (46 checks), with a live viewer
 window. Settings stay in memory, so your desktop and dconf are untouched.
 Screenshots and a video of the run end up in `/tmp/fusion-visual`.
 

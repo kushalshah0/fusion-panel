@@ -296,6 +296,18 @@
       <summary>Panel look: FUSION (glass, rounded tiles) or DESKTOP (dash-to-panel: GNOME's own tray and dots, full-height tiles, edge indicators)</summary>
     </key>
 
+    <key name="panel-hover-radius" type="i">
+      <default>8</default>
+      <range min="0" max="19"/>
+      <summary>Dash-to-panel style: corner radius of hover and focus highlights</summary>
+    </key>
+
+    <key name="panel-hover-inset" type="i">
+      <default>0</default>
+      <range min="0" max="10"/>
+      <summary>Dash-to-panel style: space above and below hover and focus highlights</summary>
+    </key>
+
     <key name="panel-clock-position" type="s">
       <default>'RIGHT'</default>
       <summary>Clock and notifications in the panel: RIGHT or CENTER</summary>

@@ -32,6 +32,16 @@ export class AutoHideManager {
 
         this._scheduleHide();
 
+        // GNOME re-shows fullscreen-tracked chrome whenever focus or stacking
+        // changes (e.g. switching apps); keep a hidden panel hidden
+        this._signals.push({
+            source: this._panelActor,
+            id: this._panelActor.connect('notify::visible', () => {
+                if (this._isHidden && this._panelActor.visible)
+                    this._panelActor.hide();
+            }),
+        });
+
         this._signals.push({
             source: this._panelActor,
             id: this._panelActor.connect('notify::hover', () => {

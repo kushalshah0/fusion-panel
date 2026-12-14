@@ -18,8 +18,9 @@ const PINNED_RIGHT = ['keyboard', 'a11y', 'quickSettings', 'aggregateMenu'];
 export class SystemIndicators {
     constructor(settings, {
         layout = 'PANEL', clockInCenter = true, stackedClock = false,
-        nativeStyle = false, activitiesTarget = null,
+        nativeStyle = false, activitiesTarget = null, buttonStyle = null,
     } = {}) {
+        this._buttonStyle = buttonStyle;
         this._settings = settings;
         this._layout = layout;
         this._activitiesTarget = activitiesTarget;
@@ -110,7 +111,10 @@ export class SystemIndicators {
                 indicator,
                 originalParent: parent,
                 originalIndex: parent.get_children().indexOf(container),
+                originalStyle: indicator.get_style?.() ?? null,
             });
+            if (this._buttonStyle && indicator.set_style)
+                indicator.set_style(this._buttonStyle);
 
             parent.remove_child(container);
             targetActor.add_child(container);
@@ -197,7 +201,9 @@ export class SystemIndicators {
         if (this._panelBoxStrutChanged)
             this._setPanelBoxStrut(true);
 
-        this._movedIndicators.forEach(({ indicator, originalParent, originalIndex }) => {
+        this._movedIndicators.forEach(({ indicator, originalParent, originalIndex, originalStyle }) => {
+            if (this._buttonStyle)
+                indicator.set_style?.(originalStyle);
             let container = indicator.container;
             container.get_parent()?.remove_child(container);
 

@@ -111,7 +111,8 @@ class AppIconButton extends St.Button {
         this._mainBox.add_child(this._indicator);
 
         this.set_child(this._mainBox);
-        this.set_style(`margin: 0 ${options.iconMargin ?? settings.get('icon-margin')}px;`);
+        this.set_style(`margin: 0 ${options.iconMargin ?? settings.get('icon-margin')}px;` +
+            (options.hoverStyle ? ` ${options.hoverStyle}` : ''));
 
         this.updateRunningState();
 

@@ -26,6 +26,7 @@ const REBUILD_KEYS = [
     'dock-show-trash', 'dock-show-downloads', 'dock-show-documents',
     'panel-show-start-button', 'panel-taskbar-position', 'panel-clock-position',
     'panel-clock-stacked', 'panel-show-desktop-button', 'panel-style',
+    'panel-hover-radius', 'panel-hover-inset',
 ];
 
 // Stacked time/date needs room for two lines
@@ -175,6 +176,7 @@ class PanelInstance {
                 monitorIndex: this._monitorIndex, side: panelPosition,
                 // Pinned and open apps run together, like dash-to-panel
                 separator: !desktopStyle, desktopStyle,
+                hoverStyle: desktopStyle ? this._hoverStyle() : null,
             }
         );
         this._taskbar.actor.y_align = desktopStyle
@@ -191,6 +193,7 @@ class PanelInstance {
                 clockInCenter: clockCentered && !centered,
                 stackedClock: stacked,
                 nativeStyle: desktopStyle,
+                buttonStyle: desktopStyle ? this._hoverStyle() : null,
                 activitiesTarget: gnomeDots ? this._activitiesBox : null,
             });
             // Dash-to-panel style: tray buttons fill the panel height, like the app tiles
@@ -247,6 +250,13 @@ class PanelInstance {
         // An explicit colour overrides the theme tint
         let color = this._settings.get('panel-bg-color').trim();
         this._glass.setSurfaceStyle(color ? `background-color: ${color};` : '');
+    }
+
+    // Highlight shape of app tiles and tray buttons (dash-to-panel style)
+    _hoverStyle() {
+        let inset = this._settings.get('panel-hover-inset');
+        return `border-radius: ${this._settings.get('panel-hover-radius')}px; ` +
+            `margin-top: ${inset}px; margin-bottom: ${inset}px;`;
     }
 
     get appButtons() {

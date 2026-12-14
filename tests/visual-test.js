@@ -418,6 +418,18 @@
         let workAreaFull = await until(fullHeight, 4000);
         await check('Auto-hide leaves no gap for windows', workAreaFull,
             `work area ${global.workspace_manager.get_active_workspace().get_work_area_for_monitor(monitor.index).height}/${monitor.height}`);
+        // Switching apps must not bring a hidden panel back
+        await away();
+        await until(() => !desk().getPanelActor().visible, 4000);
+        let normalWins = global.get_window_actors().map(a => a.meta_window)
+            .filter(w => w.get_window_type() === Meta.WindowType.NORMAL);
+        for (let w of [...normalWins, ...normalWins]) {
+            Main.activateWindow(w);
+            await sleep(400);
+        }
+        await check('Switching apps keeps the hidden panel hidden',
+            normalWins.length > 1 && !desk().getPanelActor().visible, `${normalWins.length} windows`);
+
         S.set_boolean('auto-hide', false);
         await until(() => !fullHeight(), 4000);
         await sleep(600);
