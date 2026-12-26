@@ -262,6 +262,14 @@
         await step('A status icon opens its own menu');
         let center = pm()._topBar._controlCenter;
         let activeWindow = global.display.focus_window;
+        // As with the desktop icons: a window, but no app
+        let titleBar = pm()._topBar;
+        titleBar._focusedApp = () => null;
+        titleBar._sync();
+        await check('The desktop shows no window title', !!activeWindow?.get_title() &&
+            titleBar._appLabel.text === 'Desktop' && !titleBar._titleLabel.visible);
+        delete titleBar._focusedApp;
+        titleBar._sync();
         let networkIcon = systemButton._network.get_children().find(i => i.mapped);
         if (networkIcon) {
             await hover(networkIcon, 400);

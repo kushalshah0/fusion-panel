@@ -224,8 +224,9 @@ export class TopBar {
         }
 
         let title = window?.get_title() ?? '';
+        // Without an app it is the window with the desktop icons
         let showTitle = this._settings.get('topbar-show-window-title') &&
-            title && title !== app?.get_name();
+            app && title && title !== app.get_name();
         this._titleLabel.text = showTitle ? title : '';
         this._titleLabel.visible = !!showTitle;
     }
