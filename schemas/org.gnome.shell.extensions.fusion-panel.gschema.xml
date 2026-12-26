@@ -448,6 +448,16 @@
       <summary>Lay out the lock screen as on a Mac</summary>
     </key>
 
+    <key name="mac-terminal" type="b">
+      <default>false</default>
+      <summary>GNOME Terminal in the look of Apple's Terminal</summary>
+    </key>
+
+    <key name="terminal-saved" type="s">
+      <default>''</default>
+      <summary>Internal: the terminal profile to go back to</summary>
+    </key>
+
     <key name="mac-window-buttons" type="b">
       <default>false</default>
       <summary>Round, coloured window buttons on the left, as on a Mac</summary>

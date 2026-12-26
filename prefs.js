@@ -7,7 +7,7 @@ import { listThemes, loadCursor } from './pointer/cursorThemes.js';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 // Bookkeeping of the extension, not a user setting
-const INTERNAL_KEYS = ['pointer-saved', 'window-buttons-saved'];
+const INTERNAL_KEYS = ['pointer-saved', 'window-buttons-saved', 'terminal-saved'];
 
 // One-click looks; every other key keeps its current value
 const PRESETS = {
@@ -608,6 +608,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             [['WINDOWS', 'Cycle windows'], ['WORKSPACE', 'Switch workspace'], ['VOLUME', 'Change volume'], ['NONE', 'Nothing']]));
         desktopGroup.add(this._switchRow(settings, 'mac-window-buttons', 'Mac Window Buttons',
             'Red, yellow and green on the left. The desktop restarts for a moment; reopen your apps to see it in all of them'));
+        desktopGroup.add(this._switchRow(settings, 'mac-terminal', 'Mac Terminal',
+            'Colours, font and title bar of Apple\'s Terminal, in a profile of its own. Close all terminals once for the title bar'));
         desktopGroup.add(this._switchRow(settings, 'small-osd', 'Small Volume and Brightness Pop-up',
             'A capsule low on the screen, as on a Mac, instead of GNOME\'s own'));
         desktopGroup.add(this._switchRow(settings, 'mac-lock-screen', 'Mac Lock Screen',

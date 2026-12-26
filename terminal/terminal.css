@@ -1,0 +1,65 @@
+/* GNOME Terminal's window as Apple's: a low title bar that runs into the text below */
+terminal-window headerbar {
+    min-height: 30px;
+    padding: 0 4px;
+    border: none;
+    color: rgba(255, 255, 255, 0.85);
+    background: #212734;
+    box-shadow: none;
+}
+
+terminal-window headerbar:backdrop {
+    color: rgba(255, 255, 255, 0.45);
+}
+
+terminal-window headerbar .title {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* New tab, search and menu: only the signs until the pointer is on them */
+terminal-window headerbar button.image-button:not(.titlebutton) {
+    min-width: 24px;
+    min-height: 22px;
+    margin: 4px 1px;
+    padding: 0 2px;
+    border: none;
+    border-radius: 6px;
+    color: rgba(255, 255, 255, 0.55);
+    background: none;
+    box-shadow: none;
+}
+
+terminal-window headerbar button.image-button:not(.titlebutton):hover,
+terminal-window headerbar button.image-button:not(.titlebutton):checked {
+    color: rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.12);
+}
+
+terminal-window vte-terminal,
+terminal-window terminal-screen {
+    padding: 4px 6px;
+}
+
+terminal-window notebook > header {
+    padding: 0;
+    border: none;
+    background: #212734;
+    box-shadow: none;
+}
+
+terminal-window notebook > header tab {
+    min-height: 22px;
+    margin: 0 2px 4px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 6px;
+    color: rgba(255, 255, 255, 0.55);
+    background: rgba(0, 0, 0, 0.18);
+    box-shadow: none;
+}
+
+terminal-window notebook > header tab:checked {
+    color: rgba(255, 255, 255, 0.95);
+    background: rgba(255, 255, 255, 0.14);
+}

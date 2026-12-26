@@ -114,6 +114,9 @@ fusion-panel@kushalshah0/
 │   ├── windowButtons.js       # Turns the Mac window buttons on and back off
 │   ├── gtk3.css, gtk4.css     # Their look, for GTK 3 and GTK 4 apps
 │   └── *.svg                  # Their signs
+├── terminal/
+│   ├── macTerminal.js         # Adds and removes the terminal profile
+│   └── terminal.css           # Title bar and tabs of GNOME Terminal
 ├── utils/
 │   ├── gtkStyle.js           # Adds a style for GTK apps and takes it out
 │   ├── settings.js           # GSettings helper class
@@ -133,6 +136,7 @@ fusion-panel@kushalshah0/
 - **Notification centre** (dock layout): the clock slides in a macOS-style column from the right, notifications on top and the calendar, events and weather below; new notifications slide in at the top right
 - **Control centre** (dock layout): the status icons open GNOME's system menu as macOS-style cards: connections in one card, Do Not Disturb, thick Display and Sound sliders and what is playing. Click a round icon to switch something, its name to see the details
 - **Window buttons** (off at first): red, yellow and green on the left of every window, with their signs under the pointer. A style beside `gtk.css` in `~/.config/gtk-3.0` and `gtk-4.0`, one line in there to load it, and GNOME's button layout, all put back when turned off. Snaps such as Chromium follow as well. Apps that draw their own buttons without GTK keep theirs. Brave and Chrome follow with Settings → Appearance → Theme → GTK
+- **Terminal** (off at first): GNOME Terminal in the colours of the Clear Dark profile of Apple's Terminal, with a low title bar. It is a profile of its own; yours stays and is the default again when turned off
 - **Volume and brightness**: a small capsule low in the middle of the screen (above the dock while that shows), with 16 segments as on a Mac, instead of GNOME's large one, made when a key is pressed and gone after it
 - **Screenshot thumbnail**: a new screenshot shows small in the bottom right corner for five seconds instead of a notification. Click to open it, drag it into any app, or swipe it away with two fingers. It runs only while it shows
 - **Lock screen**: the clear wallpaper with the date and a large clock at the top, and your picture and name low in the middle, where the password field appears. It only rearranges GNOME's own lock screen; the password stays GNOME's business, and extensions stay off while the screen is locked
@@ -345,7 +349,7 @@ Enable debugging in extension.js by adding more log statements.
 ### Testing
 
 `tests/visual-test.sh` runs a headless GNOME Shell and plays through every
-feature with a virtual pointer and keyboard (107 checks), with a live viewer
+feature with a virtual pointer and keyboard (110 checks), with a live viewer
 window. Settings stay in memory, so your desktop and dconf are untouched.
 Screenshots and a video of the run end up in `/tmp/fusion-visual`.
 
