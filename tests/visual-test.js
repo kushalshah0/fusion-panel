@@ -224,9 +224,14 @@
         await step('Clicking the Control Centre icon');
         let systemButton = Main.panel.statusArea.quickSettings;
         let gnomeItems = systemButton.menu._grid.get_children();
+        let blurOn = () => pm()._topBar._controlCenter.glass._glass.get_effect('fusion-blur').enabled;
+        let blurredUnseen = null;
+        let shownId = systemButton.menu.actor.connect('show', () => (blurredUnseen ??= blurOn()));
         await hover(pm()._topBar._controlButton, 400);
+        systemButton.menu.actor.disconnect(shownId);
         await click();
         await sleep(700);
+        await check('Pointing at it blurs nothing yet, opening does', blurredUnseen === false && blurOn());
         await check('Control centre opens as cards on glass', systemButton.menu.isOpen &&
             gnomeItems.some(i => i.has_style_class_name?.('fusion-cc-card')) &&
             Math.round(systemButton.menu._grid.width) === 364 &&

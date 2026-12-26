@@ -127,6 +127,12 @@ export class GlassSurface {
         this._wholeRedraw?.follow();
     }
 
+    // Live blur doesn't fade along with the opacity of what it is on
+    setLiveBlur(on) {
+        if (this.mode === 'LIVE')
+            this._glass?.get_effect('fusion-blur')?.set_enabled(on);
+    }
+
     // Hovering, clicking and dragging on an actor change something on the glass. It hears
     // of the pointer going from one child to the next only by its motion
     followInput(actor) {

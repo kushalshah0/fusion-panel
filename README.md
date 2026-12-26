@@ -282,7 +282,7 @@ git archive --format=zip -o fusion-panel@kushalshah0.zip HEAD
 
 ### Tests
 
-`tests/visual-test.sh` runs a separate, headless GNOME Shell and plays through the features with a virtual pointer and keyboard (116 checks), with a live viewer window. Settings stay in memory, so your own aren't touched. Screenshots and a video end up in `/tmp/fusion-visual`.
+`tests/visual-test.sh` runs a separate, headless GNOME Shell and plays through the features with a virtual pointer and keyboard (117 checks), with a live viewer window. Settings stay in memory, so your own aren't touched. Screenshots and a video end up in `/tmp/fusion-visual`.
 
 ```bash
 tests/visual-test.sh            # needs cvlc and ffmpeg for the media check

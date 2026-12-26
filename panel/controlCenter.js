@@ -405,6 +405,7 @@ export class ControlCenter {
 
         this._menu.connectObject('open-state-changed', (menu, open) => {
             if (open) {
+                this.glass.setLiveBlur(true);
                 this._showPart(this._nextPart ?? null);
                 this._followPointer();
             } else {
@@ -428,7 +429,8 @@ export class ControlCenter {
         }, this));
     }
 
-    // Drawn for a moment, too faint to see
+    // Drawn for a moment, too faint to see. Without the live blur, which would show at
+    // full strength all the same
     _warmUp() {
         let { actor, _boxPointer: popup, sourceActor } = this._menu;
         if (actor.visible)
@@ -437,6 +439,7 @@ export class ControlCenter {
             GLib.source_remove(this._warmUpId);
         popup.setPosition(sourceActor, 0);
         popup.opacity = 1;
+        this.glass.setLiveBlur(false);
         popup.show();
         actor.show();
         this._warmUpId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, WARM_UP_MS, () => {
@@ -446,6 +449,7 @@ export class ControlCenter {
                 popup.hide();
                 actor.hide();
             }
+            this.glass.setLiveBlur(true);
             return GLib.SOURCE_REMOVE;
         });
     }
