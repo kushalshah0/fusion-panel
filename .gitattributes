@@ -1,0 +1,5 @@
+# Not needed to run the extension, so not in the release zip
+/tests export-ignore
+/tools export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
