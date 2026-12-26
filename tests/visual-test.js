@@ -134,7 +134,7 @@
         await check('Top bar icons are evenly spaced', barGaps.length > 1 &&
             barGaps.every(gap => gap === 16), barGaps.join(' '));
         let topBar = pm()._topBar;
-        let capsules = [topBar._logo, topBar._appButton, topBar._controlButton.child,
+        let capsules = [topBar._logo, topBar._appButton, topBar._spotlightButton.child, topBar._controlButton.child,
             Main.panel.statusArea.dateMenu._clockDisplay.get_parent(),
             ...Main.panel.statusArea.quickSettings._indicators.get_children()
                 .filter(i => i.mapped && i !== Main.panel.statusArea.quickSettings._network)]
@@ -385,6 +385,25 @@
         editorWin.unmake_fullscreen();
         await until(() => zone.visible, 3000);
         await sleep(600);
+
+        await step('Spotlight');
+        let spotlight = () => pm()._spotlight;
+        let found = text => spotlight()._rows?.some(r => r.result.name.includes(text) ||
+            r.result.description?.includes(text));
+        await key(Clutter.KEY_Super_L, Clutter.KEY_space);
+        await check('Super+Space opens Spotlight', await until(() => spotlight().isOpen, 2000));
+        for (let c of 'calc')
+            await key(Clutter.unicode_to_keysym(c.codePointAt(0)));
+        await check('It finds an app', await until(() => found('Calculator'), 3000));
+        await shot('spotlight');
+        await key(Clutter.KEY_Escape);
+        spotlight()._entry.text = '12*7';
+        await check('It does sums', await until(() => found('84'), 30000),
+            spotlight()._rows.map(r => r.result.name).join(', '));
+        await shot('spotlight-sum');
+        await key(Clutter.KEY_Escape);
+        await key(Clutter.KEY_Escape);
+        await check('Escape closes it', !spotlight().isOpen);
 
         // ---------- Menus ----------
         await step('Right-clicking Calculator: app menu');

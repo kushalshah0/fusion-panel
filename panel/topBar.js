@@ -20,7 +20,7 @@ import { trackTheme } from '../utils/theme.js';
 
 /**
  * Thin translucent bar at the top of the primary monitor (macOS menu bar style):
- *   [logo] [App Name] [window title] ............ [now playing] [tray] [status] [control centre] [clock]
+ *   [logo] [App Name] [window title] ............ [now playing] [tray] [status] [spotlight] [control centre] [clock]
  */
 export class TopBar {
     constructor(settings, shared = {}) {
@@ -111,9 +111,11 @@ export class TopBar {
         this._controlButton = this._iconButton('Control Centre', new Gio.FileIcon({
             file: this._shared.dir.resolve_relative_path('icons/fusion-control-center-symbolic.svg'),
         }), () => systemMenu.toggle());
+        this._spotlightButton = this._iconButton('Spotlight',
+            new Gio.ThemedIcon({ name: 'system-search-symbolic' }), () => this._shared.openSpotlight());
         this._systemIndicators = new SystemIndicators(this._settings, {
             layout: 'DOCK',
-            beforeClock: [this._controlButton],
+            beforeClock: [this._spotlightButton, this._controlButton],
         });
         this._systemIndicators.actor.y_align = Clutter.ActorAlign.FILL;
         right.add_child(this._systemIndicators.actor);
@@ -163,7 +165,7 @@ export class TopBar {
             [Main.overview, Main.overview.connect('hidden', () => this._sync())],
         ];
         this._settingsIds = this._settings.connectKeys(
-            ['topbar-show-window-title'], () => this._sync());
+            ['topbar-show-window-title', 'topbar-show-spotlight'], () => this._sync());
 
         this._sync();
     }
@@ -193,6 +195,7 @@ export class TopBar {
     }
 
     _sync() {
+        this._spotlightButton.visible = this._settings.get('topbar-show-spotlight');
         let window = Main.overview.visible ? null : global.display.focus_window;
         // Something of the shell has the keyboard for a moment, a dialog for example:
         // the app stays the current one, as on a Mac

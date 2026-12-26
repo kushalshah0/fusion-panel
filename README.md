@@ -73,6 +73,7 @@ fusion-panel@kushalshah0/
 │   ├── macSwitch.js           # On/off switch with a sliding knob
 │   ├── statusIcons.js         # Status icons in the top bar: which show, order, highlight
 │   ├── minimizeEffect.js      # Minimising into the app's dock icon
+│   ├── spotlight.js           # Search in the middle of the screen
 │   ├── strut.js               # Space kept free of maximized windows
 │   ├── cards.js               # Card look shared by the two
 │   ├── workspaceIndicator.js  # Workspace dots/numbers
@@ -109,12 +110,12 @@ fusion-panel@kushalshah0/
 
 ### Two Layouts, Switchable
 
-- **Dock**: macOS-style top bar (app menu, now playing, status icons, Control Centre (frosted glass, sound output list; each status icon opens its own menu), clock; hides along with the dock when auto-hide is on) and a floating, magnifying glass dock with stacks and Trash
+- **Dock**: macOS-style top bar (app menu, now playing, status icons, Spotlight, Control Centre (frosted glass, sound output list; each status icon opens its own menu), clock; hides along with the dock when auto-hide is on) and a floating, magnifying glass dock with stacks and Trash
 - **Desktop panel**: Windows / dash-to-panel style taskbar: start button, apps (left or centred), tray and status icons, a two-line clock that opens the calendar and notifications, and a show desktop button at the end
 - **Dash-to-panel style** (Desktop panel → Style): GNOME's own tray, clock and workspace dots, full-height app tiles with a focus highlight, a dot per window (up to four) and a bar on the panel edge for the focused app. It matches dash-to-panel's look, measured side by side
 - **Notification centre** (dock layout): the clock slides in a macOS-style column from the right, notifications on top and the calendar, events and weather below; new notifications slide in at the top right
 - **Control centre** (dock layout): the status icons open GNOME's system menu as macOS-style cards: connections in one card, Do Not Disturb, thick Display and Sound sliders and what is playing. Click a round icon to switch something, its name to see the details
-- **Status icons** (dock layout): Wi-Fi, Bluetooth and VPN stay in the top bar even when not connected, each icon with its own highlight and menu. In the menu, a switch beside the name turns Wi-Fi, Bluetooth, the VPN or the sound on and off. A moon shows while Do Not Disturb is on. Show or hide them, the battery, sound and all other icons under Dock → Show in Top Bar
+- **Status icons** (dock layout): Wi-Fi, Bluetooth and VPN stay in the top bar even when not connected, each icon with its own highlight and menu. In the menu, a switch beside the name turns Wi-Fi, Bluetooth, the VPN or the sound on and off. A moon shows while Do Not Disturb is on. Show or hide them, the battery, sound, Spotlight and all other icons under Dock → Show in Top Bar
 - With a menu open the window in use stays active, as on a Mac: no grey title bar, no flicker between menus
 - Right-click an empty spot on the panel, dock or top bar to switch layouts, toggle auto-hide or open the settings
 - Presets in the settings: macOS Dock, Floating Panel, Desktop Panel, Centred Taskbar
@@ -189,6 +190,7 @@ Uses GNOME's own clock and calendar menu (format follows GNOME's Date & Time set
 
 - Smooth show/hide transitions
 - Windows minimize into their app's icon, in the dock with the genie effect; click the icon to bring them back
+- **Spotlight**: Super+Space (Settings → Behavior) or the magnifier in the top bar searches apps, power actions, files, settings and the web, and does sums. It asks the search providers enabled in GNOME's search settings
 - Launch bounce that repeats until the app's window appears
 - Icons grow in and shrink out as apps open and close; running dots fade
 - Pressed icons darken; workspace pill and app name animate
@@ -246,6 +248,7 @@ and export/import/reset of all settings.
 | `indicator-icon-color` | boolean | true | Running indicators take the app icon's colour |
 | `dynamic-opacity` | boolean | true | Panel and top bar get more solid while a window is next to them |
 | `auto-hide-mode` | string | "ALWAYS" | ALWAYS, or WINDOWS to hide only while a window overlaps |
+| `spotlight-shortcut` | strings | Super+Space | Opens Spotlight |
 | `toggle-auto-hide-shortcut` | strings | Super+I | Turns auto-hide on or off |
 | `login-to-desktop` | boolean | true | Skip the overview after login |
 | `pointer-enabled` | boolean | false | Use the pointer chosen here |

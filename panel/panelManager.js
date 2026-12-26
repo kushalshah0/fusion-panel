@@ -16,6 +16,7 @@ import { Dock } from './dock.js';
 import { TopBar } from './topBar.js';
 import { addStrut } from './strut.js';
 import { MinimizeEffect } from './minimizeEffect.js';
+import { Spotlight } from './spotlight.js';
 import { currentTheme, trackTheme } from '../utils/theme.js';
 import { AppHotkeys } from './hotkeys.js';
 import { ShowDesktopCorner, DesktopToggle } from './showDesktop.js';
@@ -373,9 +374,13 @@ export class PanelManager {
         this._shared = {
             dir: this._extension.dir,
             desktopToggle: this._desktopToggle,
+            openSpotlight: () => this._spotlight.toggle(),
             openPrefs: () => this._extension?.openPreferences(),
             getAppButtons: () => this._primaryPanel()?.appButtons ?? [],
         };
+
+        this._spotlight = new Spotlight(this._settings);
+        this._spotlight.enable();
 
         this._buildPanels();
 
@@ -506,6 +511,8 @@ export class PanelManager {
         this._desktopToggle = null;
 
         this._destroyPanels();
+        this._spotlight?.disable();
+        this._spotlight = null;
 
         this._previewManager?.destroy();
         this._previewManager = null;

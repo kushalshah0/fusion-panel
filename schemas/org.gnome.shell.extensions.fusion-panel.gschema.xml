@@ -300,6 +300,11 @@
       <summary>Show a moon in the top bar while Do Not Disturb is on</summary>
     </key>
 
+    <key name="topbar-show-spotlight" type="b">
+      <default>true</default>
+      <summary>Show the Spotlight icon in the top bar</summary>
+    </key>
+
     <key name="topbar-show-other-icons" type="b">
       <default>true</default>
       <summary>Show all other status icons in the top bar</summary>
@@ -376,6 +381,11 @@
     <key name="toggle-auto-hide-shortcut" type="as">
       <default>['&lt;Super&gt;i']</default>
       <summary>Turn auto-hide on or off</summary>
+    </key>
+
+    <key name="spotlight-shortcut" type="as">
+      <default>['&lt;Super&gt;space']</default>
+      <summary>Open Spotlight search</summary>
     </key>
 
     <key name="login-to-desktop" type="b">

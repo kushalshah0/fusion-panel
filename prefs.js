@@ -399,6 +399,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         iconsGroup.add(this._switchRow(settings, 'topbar-show-sound', 'Sound'));
         iconsGroup.add(this._switchRow(settings, 'topbar-show-focus', 'Focus',
             'A moon, while Do Not Disturb is on'));
+        iconsGroup.add(this._switchRow(settings, 'topbar-show-spotlight', 'Spotlight',
+            'The search shortcut works without it as well'));
         iconsGroup.add(this._switchRow(settings, 'topbar-show-other-icons', 'Other Icons',
             'Phone, night light, power mode and so on. Microphone, camera and screen sharing always show'));
         page.add(iconsGroup);
@@ -588,6 +590,14 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         autoHideGroup.add(this._intRow(settings, 'auto-hide-delay', 'Hide Delay', 'Milliseconds before hiding', 200, 5000, 100));
         autoHideGroup.add(this._switchRow(settings, 'show-panel-on-overview', 'Show in Overview', 'Keep visible in Activities'));
         page.add(autoHideGroup);
+
+        let searchGroup = new Adw.PreferencesGroup({
+            title: 'Spotlight',
+            description: 'Search apps, files, settings and the web, and do sums. With more than one keyboard layout, Super+Space keeps switching layouts: pick another shortcut then',
+        });
+        searchGroup.add(this._shortcutRow(settings, 'spotlight-shortcut',
+            'Open Spotlight (shortcut, empty = none)'));
+        page.add(searchGroup);
 
         let desktopGroup = new Adw.PreferencesGroup({ title: 'Desktop' });
         desktopGroup.add(this._switchRow(settings, 'show-desktop-hot-corner', 'Show Desktop Hot Corner',
