@@ -1,15 +1,19 @@
-/* GNOME Terminal's window as Apple's: a low title bar that runs into the text below */
+/* GNOME Terminal's window as Apple's: a low title bar that runs into the text below.
+   Its colour is reckoned from the theme's, so that it changes along with it: white stays
+   white, and the dark grey of a dark theme becomes the #212734 of the text area */
+@define-color fusion_terminal shade(mix(@theme_base_color, #000103, 0.6667), 3);
+
 terminal-window headerbar {
     min-height: 30px;
     padding: 0 4px;
     border: none;
-    color: rgba(255, 255, 255, 0.85);
-    background: #212734;
+    color: alpha(@theme_fg_color, 0.85);
+    background: @fusion_terminal;
     box-shadow: none;
 }
 
 terminal-window headerbar:backdrop {
-    color: rgba(255, 255, 255, 0.45);
+    color: alpha(@theme_fg_color, 0.45);
 }
 
 terminal-window headerbar .title {
@@ -25,15 +29,15 @@ terminal-window headerbar button.image-button:not(.titlebutton) {
     padding: 0 2px;
     border: none;
     border-radius: 6px;
-    color: rgba(255, 255, 255, 0.55);
+    color: alpha(@theme_fg_color, 0.55);
     background: none;
     box-shadow: none;
 }
 
 terminal-window headerbar button.image-button:not(.titlebutton):hover,
 terminal-window headerbar button.image-button:not(.titlebutton):checked {
-    color: rgba(255, 255, 255, 0.9);
-    background: rgba(255, 255, 255, 0.12);
+    color: alpha(@theme_fg_color, 0.9);
+    background: alpha(@theme_fg_color, 0.12);
 }
 
 terminal-window vte-terminal,
@@ -44,7 +48,7 @@ terminal-window terminal-screen {
 terminal-window notebook > header {
     padding: 0;
     border: none;
-    background: #212734;
+    background: @fusion_terminal;
     box-shadow: none;
 }
 
@@ -54,12 +58,12 @@ terminal-window notebook > header tab {
     padding: 0 8px;
     border: none;
     border-radius: 6px;
-    color: rgba(255, 255, 255, 0.55);
-    background: rgba(0, 0, 0, 0.18);
+    color: alpha(@theme_fg_color, 0.55);
+    background: alpha(@theme_fg_color, 0.05);
     box-shadow: none;
 }
 
 terminal-window notebook > header tab:checked {
-    color: rgba(255, 255, 255, 0.95);
-    background: rgba(255, 255, 255, 0.14);
+    color: alpha(@theme_fg_color, 0.95);
+    background: alpha(@theme_fg_color, 0.14);
 }

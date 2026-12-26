@@ -361,9 +361,12 @@
                 schema_id: terminalSchema, path: '/org/gnome/terminal/legacy/profiles:/',
             });
             let gtkCss = GLib.build_filenamev([GLib.get_user_config_dir(), 'gtk-3.0', 'gtk.css']);
+            let app = new Gio.Settings({ schema_id: 'org.gnome.Terminal.Legacy.Settings' });
+            app.set_string('theme-variant', 'dark');
             let state = () => JSON.stringify([profiles.get_strv('list'), profiles.get_string('default'),
                 GLib.file_test(gtkCss, GLib.FileTest.EXISTS)
-                    ? new TextDecoder().decode(GLib.file_get_contents(gtkCss)[1]) : null]);
+                    ? new TextDecoder().decode(GLib.file_get_contents(gtkCss)[1]) : null,
+                app.get_string('theme-variant')]);
             let before = state();
             let [ownList, ownDefault] = JSON.parse(before);
             pm()._settings.set('mac-terminal', true);
@@ -373,6 +376,20 @@
                 list.length === ownList.length + 1 && ownList.every(id => list.includes(id)) &&
                 !ownList.includes(chosen) && list.includes(chosen) && chosen !== ownDefault);
             await check('With a style for the title bar', !!css?.includes('fusion-terminal.css'));
+            let look = new Gio.Settings({ schema_id: 'org.gnome.Terminal.Legacy.Profile',
+                path: `/org/gnome/terminal/legacy/profiles:/:${chosen}/` });
+            let system = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+            let scheme = system.get_string('color-scheme');
+            let backgrounds = [];
+            for (let name of ['prefer-dark', 'default', 'prefer-dark']) {
+                system.set_string('color-scheme', name);
+                await sleep(200);
+                backgrounds.push(look.get_string('background-color'));
+            }
+            await check('Light and dark with the system',
+                app.get_string('theme-variant') === 'system' &&
+                backgrounds.join() === '#212734,#ffffff,#212734', backgrounds.join());
+            system.set_string('color-scheme', scheme);
             pm()._settings.set('mac-terminal', false);
             await sleep(300);
             await check('Off again: profiles and style as before', before === state());
