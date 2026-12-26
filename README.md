@@ -349,7 +349,7 @@ Enable debugging in extension.js by adding more log statements.
 ### Testing
 
 `tests/visual-test.sh` runs a headless GNOME Shell and plays through every
-feature with a virtual pointer and keyboard (111 checks), with a live viewer
+feature with a virtual pointer and keyboard (113 checks), with a live viewer
 window. Settings stay in memory, so your desktop and dconf are untouched.
 Screenshots and a video of the run end up in `/tmp/fusion-visual`.
 

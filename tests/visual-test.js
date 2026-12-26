@@ -346,6 +346,9 @@
             await check('The cross in the overview stays on the right',
                 preview._closeButton.get_transformed_position()[0] >
                 preview.get_transformed_position()[0] + preview.get_transformed_size()[0] / 2);
+            await check('The name of a window is above its icon, clear of the dock',
+                preview._title.visible && preview._title.get_transformed_position()[1] +
+                preview._title.height <= preview._icon.get_transformed_position()[1]);
             Main.overview.hide();
             await until(() => !Main.overview.visible, 1500);
             pm()._settings.set('mac-window-buttons', false);
@@ -463,6 +466,8 @@
             `${closed.get_height()} of ${desktopBox.height}px`);
         await check('The open overview ends above the dock',
             open.y2 <= monitor.height - dock().height, `${open.y2}px`);
+        await check('And leaves no room for the hidden dash of GNOME',
+            open.y2 === monitor.height - dock().height - layout._spacing, `${open.y2}px`);
         await shot('overview');
         await swipe(0, -onwards);
         await check('Down closes it', await until(() => !Main.overview.visible, 1500));
