@@ -94,6 +94,9 @@ export default class FusionPanelExtension extends Extension {
             this._pointer = null;
             this._panelManager?.disable();
             this._panelManager = null;
+            // At the lock screen GNOME hid the clock and more just before we gave them back
+            if (Main.sessionMode.isLocked)
+                Main.panel._updatePanel();
 
             destroyTheme();
 
