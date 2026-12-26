@@ -1,0 +1,95 @@
+/* The lock screen, loaded while there is one (see lockScreen.js) */
+
+/* Keeps white text readable on any wallpaper */
+.unlock-dialog.fusion-lock .fusion-lock-shade {
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(0, 0, 0, 0.28);
+    background-gradient-end: rgba(0, 0, 0, 0.12);
+}
+
+.unlock-dialog.fusion-lock .unlock-dialog-clock {
+    spacing: 0;
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.unlock-dialog.fusion-lock .unlock-dialog-clock .unlock-dialog-clock-date {
+    font-size: 21px;
+    font-weight: 600;
+}
+
+/* Its size goes with the screen */
+.unlock-dialog.fusion-lock .unlock-dialog-clock .unlock-dialog-clock-time {
+    font-weight: 700;
+}
+
+.unlock-dialog.fusion-lock .user-widget.vertical {
+    spacing: 8px;
+}
+
+.unlock-dialog.fusion-lock .user-widget.vertical .user-icon {
+    icon-size: 56px;
+}
+
+.unlock-dialog.fusion-lock .user-widget.vertical .user-widget-label {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+    padding: 0;
+    color: white;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.unlock-dialog.fusion-lock .fusion-lock-user {
+    width: 300px;
+    spacing: 8px;
+}
+
+.unlock-dialog.fusion-lock .unlock-dialog-clock-hint {
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.85);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.unlock-dialog.fusion-lock .login-dialog-prompt-layout {
+    width: 300px;
+    min-width: 0;
+    spacing: 8px;
+}
+
+/* A small see-through capsule. Room on both sides is for the spinner */
+.unlock-dialog.fusion-lock .login-dialog-prompt-layout .login-dialog-prompt-entry {
+    min-height: 18px;
+    padding: 5px 12px;
+    font-size: 13px;
+    border-radius: 99px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: white;
+    background-color: rgba(60, 60, 60, 0.45);
+    box-shadow: none;
+}
+
+.unlock-dialog.fusion-lock .login-dialog-prompt-layout .login-dialog-prompt-entry:focus {
+    border-color: rgba(255, 255, 255, 0.35);
+    background-color: rgba(60, 60, 60, 0.55);
+    box-shadow: none !important;
+}
+
+.unlock-dialog.fusion-lock .login-dialog-prompt-layout .login-dialog-prompt-entry StLabel.hint-text {
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.unlock-dialog.fusion-lock .login-dialog-message,
+.unlock-dialog.fusion-lock .caps-lock-warning-label {
+    font-size: 12px;
+    color: white;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.unlock-dialog.fusion-lock .unlock-dialog-notifications-container .notification,
+.unlock-dialog.fusion-lock .unlock-dialog-notifications-container .unlock-dialog-notification-source {
+    border-radius: 16px;
+    background-color: rgba(40, 40, 40, 0.55);
+}

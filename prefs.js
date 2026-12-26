@@ -610,6 +610,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'Red, yellow and green on the left. The desktop restarts for a moment; reopen your apps to see it in all of them'));
         desktopGroup.add(this._switchRow(settings, 'small-osd', 'Small Volume and Brightness Pop-up',
             'A capsule low on the screen, as on a Mac, instead of GNOME\'s own'));
+        desktopGroup.add(this._switchRow(settings, 'mac-lock-screen', 'Mac Lock Screen',
+            'A large clock at the top and you at the bottom, on the clear wallpaper'));
         desktopGroup.add(this._switchRow(settings, 'screenshot-thumbnail', 'Screenshot Thumbnail',
             'A new screenshot shows in the corner for a moment: click to open it, drag it into any app'));
         desktopGroup.add(this._switchRow(settings, 'dynamic-opacity', 'Dynamic Opacity',

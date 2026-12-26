@@ -104,6 +104,9 @@ fusion-panel@kushalshah0/
 ├── animations/
 │   ├── genie.js              # Genie effect for minimising into the dock
 │   └── animator.js           # Animation effects (show/hide, transitions)
+├── lock/
+│   ├── lockScreen.js          # Lays out GNOME's lock screen as on a Mac
+│   └── lock.css               # Its look, loaded only with it
 ├── screenshots/
 │   ├── screenshotThumbnail.js # Puts a thumbnail in place of GNOME's notification
 │   └── thumbnail-window.js    # The thumbnail, a small window that can be dragged into apps
@@ -131,6 +134,7 @@ fusion-panel@kushalshah0/
 - **Window buttons** (off at first): red, yellow and green on the left of every window, with their signs under the pointer. One line in `~/.config/gtk-3.0/gtk.css` and `gtk-4.0/gtk.css` and GNOME's button layout, all put back when turned off. Apps that draw their own buttons without GTK keep theirs
 - **Volume and brightness**: a small capsule low in the middle of the screen (above the dock while that shows), with 16 segments as on a Mac, instead of GNOME's large one, made when a key is pressed and gone after it
 - **Screenshot thumbnail**: a new screenshot shows small in the bottom right corner for five seconds instead of a notification. Click to open it, drag it into any app, or swipe it away with two fingers. It runs only while it shows
+- **Lock screen**: the clear wallpaper with the date and a large clock at the top, and your picture and name low in the middle, where the password field appears. It only rearranges GNOME's own lock screen; the password stays GNOME's business, and extensions stay off while the screen is locked
 - **Status icons** (dock layout): Wi-Fi, Bluetooth and VPN stay in the top bar even when not connected, each icon with its own highlight and menu. In the menu, a switch beside the name turns Wi-Fi, Bluetooth, the VPN or the sound on and off. A moon shows while Do Not Disturb is on. Show or hide them, the battery, sound, Spotlight and all other icons under Dock → Show in Top Bar
 - **Three-finger swipes**: up for the overview, up again for the apps, down to go back, left and right to slide to the next app in the order of the dock (or the next workspace), also on older touchpads that get no gestures from Linux. Those need permission once: Behavior → Touchpad → Allow
 - With a menu open the window in use stays active, as on a Mac: no grey title bar, no flicker between menus
@@ -340,7 +344,7 @@ Enable debugging in extension.js by adding more log statements.
 ### Testing
 
 `tests/visual-test.sh` runs a headless GNOME Shell and plays through every
-feature with a virtual pointer and keyboard (49 checks), with a live viewer
+feature with a virtual pointer and keyboard (107 checks), with a live viewer
 window. Settings stay in memory, so your desktop and dconf are untouched.
 Screenshots and a video of the run end up in `/tmp/fusion-visual`.
 

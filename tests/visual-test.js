@@ -840,6 +840,28 @@
         await until(() => dock()?._box.mapped, 4000);
         await sleep(800);
 
+        // ---------- Lock screen ----------
+        await step('Locking the screen');
+        let shield = Main.screenShield;
+        shield._loginSession = null; // the real session must not hear of it
+        shield.lock(false);
+        await sleep(800);
+        shield._longLightbox.lightOff();
+        shield._shortLightbox.lightOff();
+        let lockDialog = shield._dialog, lockClock = lockDialog._clock;
+        let userPicture = lockDialog._stack.get_parent().get_children()
+            .find(a => a.has_style_class_name?.('fusion-lock-user'));
+        await check('Clock at the top, you at the bottom, clear wallpaper', !!userPicture &&
+            lockClock._time.get_transformed_position()[1] < monitor.height / 4 &&
+            userPicture.get_transformed_position()[1] > monitor.height / 2 &&
+            lockDialog._backgroundGroup.get_children().every(b => !b.get_effect('blur')));
+        await check('No calendar there', !Main.panel.statusArea.dateMenu.container.visible);
+        await shot('lock-screen');
+        shield.deactivate(false);
+        await check('All back after unlocking', await until(() => dock()?._box.mapped &&
+            Main.panel.statusArea.dateMenu.container.visible && !shield._dialog, 5000));
+        await sleep(800);
+
         // ---------- Disable ----------
         await step('Disabling the extension');
         await Main.extensionManager.disableExtension(UUID);

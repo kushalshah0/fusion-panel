@@ -443,6 +443,11 @@
       <summary>Show a new screenshot small in the corner instead of a notification</summary>
     </key>
 
+    <key name="mac-lock-screen" type="b">
+      <default>true</default>
+      <summary>Lay out the lock screen as on a Mac</summary>
+    </key>
+
     <key name="mac-window-buttons" type="b">
       <default>false</default>
       <summary>Round, coloured window buttons on the left, as on a Mac</summary>
