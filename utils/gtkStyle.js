@@ -9,7 +9,8 @@ const write = (file, text) => file.replace_contents(new TextEncoder().encode(tex
  * Puts a style beside the user's gtk.css, with one line in there to load it, or takes
  * both out again (style null). Everything else in gtk.css stays.
  *
- * Beside it, with its pictures built in, as that is all that snaps may read.
+ * Beside it, with its pictures built in, as that is all that snaps may read. GTK 3 can't
+ * draw such pictures: there they stay files of the extension.
  */
 export function setGtkStyle(version, name, style) {
     let folder = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_config_dir(), version]));
@@ -20,6 +21,8 @@ export function setGtkStyle(version, name, style) {
         if (style) {
             GLib.mkdir_with_parents(folder.get_path(), 0o700);
             write(own, read(style).replace(/url\("([\w-]+\.svg)"\)/g, (url, picture) => {
+                if (version === 'gtk-3.0')
+                    return `url("${style.get_parent().get_child(picture).get_uri()}")`;
                 let [, bytes] = style.get_parent().get_child(picture).load_contents(null);
                 return `url("data:image/svg+xml;base64,${GLib.base64_encode(bytes)}")`;
             }));

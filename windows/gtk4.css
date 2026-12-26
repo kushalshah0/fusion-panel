@@ -41,6 +41,7 @@ windowcontrols > button:backdrop > image {
     background: center / 14px 14px no-repeat rgb(127, 127, 127);
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
     opacity: 1;
+    transition: none;
 }
 
 windowcontrols:not(:hover) > button:backdrop > image {

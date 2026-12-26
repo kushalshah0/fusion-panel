@@ -14,6 +14,7 @@ button.titlebutton.maximize {
     background: radial-gradient(circle 8px at center, rgba(127, 127, 127, 0.42) 6.6px, transparent 7.4px);
     box-shadow: none;
     opacity: 1;
+    transition: none; /* The theme would fade them at every focus and hover */
 }
 
 button.titlebutton.close {
