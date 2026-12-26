@@ -21,7 +21,12 @@ const TINT = 0.66;
 const OUT_OF_SIGHT = -10000;
 const POINTER_POLL_MS = 50;
 // How often to look for parts stuck in an old layout, and how often to help them
-const STUCK_CHECK_TICKS = 4;
+const STUCK_CHECK_TICKS = 8;
+// The first opening makes all styles, icons and text, and after a pause the blur is slow
+// for a frame. Both are done unseen beforehand: this long after the start, and when the
+// pointer comes to an icon
+const WARM_UP_DELAY_MS = 4000;
+const WARM_UP_MS = 100;
 const MAX_UNSTICKS = 5;
 const SOUND_OUTPUT_ICON = import.meta.url.replace(/panel\/[^/]*$/, 'icons/fusion-sound-output-symbolic.svg');
 
@@ -412,6 +417,37 @@ export class ControlCenter {
         this._addFocusIcon(system);
         this._statusIcons = new StatusIcons(this._settings, system,
             [[this._focusIndicator, 'topbar-show-focus']]);
+        this._warmUpId = GLib.timeout_add(GLib.PRIORITY_LOW, WARM_UP_DELAY_MS, () => {
+            this._warmUpId = 0;
+            this._warmUp();
+            return GLib.SOURCE_REMOVE;
+        });
+        [system, this._button].forEach(actor => actor.connectObject('enter-event', () => {
+            this._warmUp();
+            return Clutter.EVENT_PROPAGATE;
+        }, this));
+    }
+
+    // Drawn for a moment, too faint to see
+    _warmUp() {
+        let { actor, _boxPointer: popup, sourceActor } = this._menu;
+        if (actor.visible)
+            return;
+        if (this._warmUpId)
+            GLib.source_remove(this._warmUpId);
+        popup.setPosition(sourceActor, 0);
+        popup.opacity = 1;
+        popup.show();
+        actor.show();
+        this._warmUpId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, WARM_UP_MS, () => {
+            this._warmUpId = 0;
+            // Opened meanwhile: then it stays
+            if (!this._menu.isOpen) {
+                popup.hide();
+                actor.hide();
+            }
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     // A moon while Do Not Disturb is on, as on a Mac, with a menu like the others
@@ -938,6 +974,11 @@ export class ControlCenter {
         this._buildId = 0;
         if (!this._layout)
             return;
+        if (this._warmUpId)
+            GLib.source_remove(this._warmUpId);
+        this._warmUpId = 0;
+        if (!this._menu.isOpen)
+            this._menu.actor.hide();
         this._menu.close(0);
         this._showPart(null);
         this._menu.disconnectObject(this);
@@ -951,6 +992,7 @@ export class ControlCenter {
         this._focusIndicator.destroy();
         this._focusIndicator = this._moon = null;
         Main.panel.statusArea.quickSettings.disconnectObject(this);
+        this._button.disconnectObject(this);
         this._button.checked = false;
         delete this._menu._setDimmed;
         this._menu._boxPointer.offscreen_redirect = this._gnomeRedirect;
