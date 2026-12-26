@@ -80,8 +80,16 @@ export class AutoHideManager {
         this._pointerWatch = PointerWatcher.getPointerWatcher()
             .addWatch(POINTER_POLL_MS, (x, y) => this._onPointerMoved(x, y));
 
-        // Long enough to see the panel after login or a settings change
+        // Long enough to see the panel after login or a settings change. At login it
+        // loads before there is anything to see
         this._starting = true;
+        if (Main.layoutManager._startingUp)
+            Main.layoutManager.connectObject('startup-complete', () => this._startSoon(), this);
+        else
+            this._startSoon();
+    }
+
+    _startSoon() {
         this._setTimer('start', START_DELAY_MS, () => {
             this._starting = false;
             let [x, y] = global.get_pointer();
@@ -101,6 +109,7 @@ export class AutoHideManager {
         this._tracker = null;
         PointerWatcher.getPointerWatcher()._removeWatch(this._pointerWatch);
         Main.overview.disconnectObject(this);
+        Main.layoutManager.disconnectObject(this);
         global.display.disconnectObject(this);
         this._settings.disconnect(this._settingsId);
         this._actor.disconnect(this._visibleId);
