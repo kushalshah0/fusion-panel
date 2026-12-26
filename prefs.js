@@ -657,27 +657,12 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         if (access === 'denied') {
             let row = new Adw.ActionRow({
                 title: 'Permission Needed',
-                subtitle: 'Linux keeps the touchpad to itself until you allow it. Asks for your password, once',
+                subtitle: 'Linux keeps the touchpad to itself until you allow it. Click for the steps',
+                activatable: true,
             });
-            let button = new Gtk.Button({
-                label: 'Allow', valign: Gtk.Align.CENTER, css_classes: ['suggested-action'],
-            });
-            button.connect('clicked', () => {
-                button.sensitive = false;
-                let process = Gio.Subprocess.new(
-                    ['pkexec', 'sh', `${this.path}/tools/allow-touchpad.sh`], Gio.SubprocessFlags.NONE);
-                process.wait_async(null, () => {
-                    if (this._output(['python3', script, '--check']) !== 'ok') {
-                        button.sensitive = true;
-                        return;
-                    }
-                    group.remove(row);
-                    // Starts them again, now with permission
-                    settings.set_boolean('touchpad-swipes', false);
-                    settings.set_boolean('touchpad-swipes', true);
-                });
-            });
-            row.add_suffix(button);
+            row.add_suffix(new Gtk.Image({ icon_name: 'go-next-symbolic', valign: Gtk.Align.CENTER }));
+            row.connect('activated', () => Gio.AppInfo.launch_default_for_uri(
+                'https://github.com/kushalshah0/fusion-panel#three-finger-swipes', null));
             group.add(row);
         }
         page.add(group);

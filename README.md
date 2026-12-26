@@ -60,7 +60,16 @@ If you use more than one keyboard layout, Super+Space keeps switching layouts. P
 
 Up for the overview, up again for all apps, down to go back, left and right for the next app or workspace.
 
-Older touchpads that get no gestures from Linux work too. Those need permission once: Behavior → Touchpad → Allow. This asks for your password.
+Older touchpads that get no gestures from Linux work too, but Linux has to let you read them first. If Behavior → Touchpad says "Permission Needed", run this once:
+
+```bash
+echo 'SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"' |
+  sudo tee /etc/udev/rules.d/70-fusion-panel-touchpad.rules
+sudo udevadm control --reload
+sudo udevadm trigger --settle --action=change --subsystem-match=input --property-match=ID_INPUT_TOUCHPAD=1
+```
+
+Then turn Three-Finger Swipes off and on again. Any program you run can then read the touchpad, but not the keyboard. To undo it, delete that file and restart the computer.
 
 ### Auto-hide and fullscreen
 
@@ -265,6 +274,12 @@ To see the log:
 journalctl -f -o cat /usr/bin/gnome-shell | grep "Fusion Panel"
 ```
 
+To make the zip for a release, without the tests and tools:
+
+```bash
+git archive --format=zip -o fusion-panel@kushalshah0.zip HEAD
+```
+
 ### Tests
 
 `tests/visual-test.sh` runs a separate, headless GNOME Shell and plays through the features with a virtual pointer and keyboard (116 checks), with a live viewer window. Settings stay in memory, so your own aren't touched. Screenshots and a video end up in `/tmp/fusion-visual`.
@@ -329,7 +344,7 @@ fusion-panel@kushalshah0/
 │   ├── touchpad-swipes.py        # Reads such a touchpad
 │   └── cursorThemes.js           # Finds and reads cursor themes (settings page)
 ├── cursors/                      # Fusion pointers, built by tools/build-cursors.py
-├── tools/                        # Builds the pointers, allows reading the touchpad
+├── tools/                        # Builds the pointers
 ├── tests/                        # Automated test on a separate desktop
 ├── blur/
 │   ├── glass.js                  # Glass surface: live/static blur, tint, border
@@ -367,4 +382,4 @@ Pull requests and issues are welcome on [GitHub](https://github.com/kushalshah0/
 
 ## License
 
-MIT. Made by Kushal Shah.
+[MIT](LICENSE). Made by Kushal Shah.
