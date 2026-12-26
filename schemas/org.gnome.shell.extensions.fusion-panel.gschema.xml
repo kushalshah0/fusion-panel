@@ -453,11 +453,6 @@
       <summary>GNOME Terminal in the look of Apple's Terminal</summary>
     </key>
 
-    <key name="mac-files" type="b">
-      <default>false</default>
-      <summary>GNOME Files in the look of the Finder</summary>
-    </key>
-
     <key name="terminal-saved" type="s">
       <default>''</default>
       <summary>Internal: the terminal profile to go back to</summary>
