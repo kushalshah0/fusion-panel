@@ -371,6 +371,7 @@ export class PanelManager {
         // Shared by every panel, dock and the top bar
         this._desktopToggle = new DesktopToggle();
         this._shared = {
+            dir: this._extension.dir,
             desktopToggle: this._desktopToggle,
             openPrefs: () => this._extension?.openPreferences(),
             getAppButtons: () => this._primaryPanel()?.appButtons ?? [],

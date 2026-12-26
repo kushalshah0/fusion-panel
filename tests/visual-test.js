@@ -133,6 +133,14 @@
         let barGaps = barIcons.slice(1).map(([x], i) => Math.round(x - barIcons[i][0] - barIcons[i][1]));
         await check('Top bar icons are evenly spaced', barGaps.length > 1 &&
             barGaps.every(gap => gap === 16), barGaps.join(' '));
+        let topBar = pm()._topBar;
+        let capsules = [topBar._logo, topBar._appButton, topBar._controlButton.child,
+            Main.panel.statusArea.dateMenu._clockDisplay.get_parent(),
+            ...Main.panel.statusArea.quickSettings._indicators.get_children()
+                .filter(i => i.mapped && i !== Main.panel.statusArea.quickSettings._network)]
+            .map(a => `${Math.round(a.get_transformed_position()[1])}+${a.height}`);
+        await check('All highlights in the top bar are equally tall',
+            new Set(capsules).size === 1, [...new Set(capsules)].join(' '));
         await shot('dock');
 
         // ---------- Launching ----------
@@ -184,6 +192,122 @@
         await check('No icon jumps, separators included', biggest < 6, `largest step ${biggest.toFixed(1)}px`);
         pos = [endX + 20, endY + 25];
         await away();
+
+        await step('Clicking the clock: notification centre');
+        let clockButton = Main.panel.statusArea.dateMenu;
+        await hover(clockButton, 400);
+        await click();
+        await sleep(700);
+        let [listX, listY] = clockButton._messageList.get_transformed_position();
+        let [calX, calY] = clockButton._calendar.get_transformed_position();
+        await check('Notifications above the calendar in one column',
+            clockButton.menu.isOpen && Math.abs(listX - calX) < 2 && listY < calY && listX > monitor.width / 2);
+        await shot('notification-centre');
+        await key(Clutter.KEY_Escape);
+        await away();
+
+        await step('Clicking the Control Centre icon');
+        let systemButton = Main.panel.statusArea.quickSettings;
+        let gnomeItems = systemButton.menu._grid.get_children();
+        await hover(pm()._topBar._controlButton, 400);
+        await click();
+        await sleep(700);
+        await check('Control centre opens as cards on glass', systemButton.menu.isOpen &&
+            gnomeItems.some(i => i.has_style_class_name?.('fusion-cc-card')) &&
+            Math.round(systemButton.menu._grid.width) === 364 &&
+            !!systemButton.menu._grid.get_first_child().has_style_class_name?.('fusion-cc-glass'));
+        await shot('control-centre');
+        let focusCard = gnomeItems.find(i => i.title === 'Do Not Disturb');
+        await hover(focusCard, 300);
+        await click();
+        let quiet = focusCard.checked;
+        await click();
+        await check('A card switches on and off', quiet && !focusCard.checked);
+        let detailed = gnomeItems.find(i => i.visible && i.menuEnabled && i._box);
+        if (detailed) {
+            let wasOn = detailed.checked;
+            await hover(detailed, 300);
+            await click();
+            await sleep(600);
+            await check('Clicking a name opens its details without switching it',
+                detailed.menu.isOpen && detailed.checked === wasOn, detailed.title);
+            await shot('control-centre-details');
+            await key(Clutter.KEY_Escape);
+        }
+        await key(Clutter.KEY_Escape);
+        await until(() => !systemButton.menu.isOpen, 1500);
+        systemButton.menu.close(0);
+        await away();
+
+        await step('A status icon opens its own menu');
+        let center = pm()._topBar._controlCenter;
+        let activeWindow = global.display.focus_window;
+        let networkIcon = systemButton._network.get_children().find(i => i.mapped);
+        if (networkIcon) {
+            await hover(networkIcon, 400);
+            await click();
+            await sleep(700);
+            await check('The window in use stays active behind the menu',
+                activeWindow && global.display.focus_window === activeWindow);
+            // Without really switching the network off
+            let networkToggle = center._part.items[0], switched = 0;
+            networkToggle.activate = () => switched++;
+            let look = networkToggle._box.get_first_child()._box;
+            let macSwitch = look.get_children().find(a => a.has_style_class_name('fusion-switch'));
+            await check('It has a switch beside the name', macSwitch?.mapped &&
+                macSwitch.has_style_pseudo_class('checked') === networkToggle.checked);
+            let [switchX, switchY] = macSwitch.get_transformed_position();
+            await move(networkIcon.get_transformed_position()[0] + 10, switchY + 11, 150);
+            await move(switchX + 19, switchY + 11, 150);
+            await click();
+            await sleep(300);
+            await check('Clicking it switches, and the menu stays open',
+                switched === 1 && systemButton.menu.isOpen);
+            delete networkToggle.activate;
+            await check('Only the network shows', systemButton.menu.isOpen &&
+                center._part?.items.length === 1 && center._part.items[0].menu.isOpen,
+            center._part?.items[0].title);
+            await shot('network-menu');
+            await hover(pm()._topBar._controlButton, 400);
+            await check('Sliding to the Control Centre icon shows everything',
+                await until(() => systemButton.menu.isOpen && !center._part, 1500));
+            await click();
+            await check('Another click closes it', await until(() => !systemButton.menu.isOpen, 1500));
+        }
+        await away();
+
+        await step('Showing and hiding status icons');
+        let vpnToggle = systemButton._network._vpnToggle, vpnIcon = systemButton._network._vpnIndicator;
+        let hadVpn = vpnToggle.visible;
+        vpnToggle.visible = true;
+        await check('The VPN icon shows without a connection', vpnIcon.visible && !vpnToggle.checked);
+        pm()._settings.set('topbar-show-vpn', false);
+        await check('The setting hides it', await until(() => !vpnIcon.visible, 1000));
+        pm()._settings.set('topbar-show-vpn', true);
+        await check('And brings it back', await until(() => vpnIcon.visible, 1000));
+        vpnToggle.visible = hadVpn;
+        let batteryIcon = systemButton._system, hadBattery = batteryIcon.visible;
+        pm()._settings.set('topbar-show-battery', false);
+        batteryIcon._syncIndicatorsVisible();
+        await check('The battery can be hidden', await until(() => !batteryIcon.visible, 1000));
+        pm()._settings.set('topbar-show-battery', true);
+        await check('And comes back', await until(() => batteryIcon.visible === hadBattery, 1000));
+        await hover(pm()._topBar._controlButton, 200);
+        await hover(networkIcon ?? batteryIcon, 400);
+        await check('A status icon lights up on its own', (networkIcon ?? batteryIcon).hover &&
+            systemButton._indicators.get_children().filter(i => i.hover && i !== systemButton._network).length <= 1);
+        await away();
+
+        await step('Do Not Disturb: a moon in the top bar');
+        let banners = new Gio.Settings({ schema_id: 'org.gnome.desktop.notifications' });
+        let hadBanners = banners.get_boolean('show-banners');
+        let moon = center._focusIndicator, bell = Main.panel.statusArea.dateMenu._indicator;
+        banners.set_boolean('show-banners', false);
+        await check('The moon stands in for the bell',
+            await until(() => moon.visible && !bell.visible, 1500));
+        banners.set_boolean('show-banners', true);
+        await check('And goes with it', await until(() => !moon.visible, 1500));
+        banners.set_boolean('show-banners', hadBanners);
 
         await step('Gap below the dock');
         let gapBelow = () => {

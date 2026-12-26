@@ -384,6 +384,25 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'Current track from music and video apps, click for controls'));
         page.add(topBarGroup);
 
+        let iconsGroup = new Adw.PreferencesGroup({
+            title: 'Show in Top Bar',
+            description: 'Each icon opens its own menu. All of them stay in the Control Centre',
+        });
+        iconsGroup.add(this._switchRow(settings, 'topbar-show-wifi', 'Wi-Fi',
+            'Also stands for a cable or mobile network in use'));
+        iconsGroup.add(this._switchRow(settings, 'topbar-show-bluetooth', 'Bluetooth',
+            'On computers with Bluetooth'));
+        iconsGroup.add(this._switchRow(settings, 'topbar-show-vpn', 'VPN',
+            'Once a VPN is set up'));
+        iconsGroup.add(this._switchRow(settings, 'topbar-show-battery', 'Battery',
+            'With the percentage, if that is on in GNOME'));
+        iconsGroup.add(this._switchRow(settings, 'topbar-show-sound', 'Sound'));
+        iconsGroup.add(this._switchRow(settings, 'topbar-show-focus', 'Focus',
+            'A moon, while Do Not Disturb is on'));
+        iconsGroup.add(this._switchRow(settings, 'topbar-show-other-icons', 'Other Icons',
+            'Phone, night light, power mode and so on. Microphone, camera and screen sharing always show'));
+        page.add(iconsGroup);
+
         return page;
     }
 

@@ -1,9 +1,12 @@
 import St from 'gi://St';
+import Gio from 'gi://Gio';
 import Clutter from 'gi://Clutter';
 import Shell from 'gi://Shell';
 import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { SystemIndicators } from './systemIndicators.js';
+import { NotificationCenter } from './notificationCenter.js';
+import { ControlCenter } from './controlCenter.js';
 import { AutoHideManager, revealForMenus } from './autoHide.js';
 import { addStrut } from './strut.js';
 import { Animator } from '../animations/animator.js';
@@ -17,7 +20,7 @@ import { trackTheme } from '../utils/theme.js';
 
 /**
  * Thin translucent bar at the top of the primary monitor (macOS menu bar style):
- *   [logo] [App Name] [window title] ............ [now playing] [tray] [status] [clock]
+ *   [logo] [App Name] [window title] ............ [now playing] [tray] [status] [control centre] [clock]
  */
 export class TopBar {
     constructor(settings, shared = {}) {
@@ -101,11 +104,25 @@ export class TopBar {
             right.add_child(this._media.actor);
         }
 
+        // Between the status icons and the clock, as in the macOS menu bar
+        let systemButton = Main.panel.statusArea.quickSettings;
+        systemButton.add_style_class_name('fusion-topbar-status');
+        let systemMenu = systemButton.menu;
+        this._controlButton = this._iconButton('Control Centre', new Gio.FileIcon({
+            file: this._shared.dir.resolve_relative_path('icons/fusion-control-center-symbolic.svg'),
+        }), () => systemMenu.toggle());
         this._systemIndicators = new SystemIndicators(this._settings, {
             layout: 'DOCK',
+            beforeClock: [this._controlButton],
         });
         this._systemIndicators.actor.y_align = Clutter.ActorAlign.FILL;
         right.add_child(this._systemIndicators.actor);
+
+        this._notificationCenter = new NotificationCenter();
+        this._notificationCenter.enable();
+        this._controlCenter = new ControlCenter(this._settings, this._media, height,
+            this._controlButton);
+        this._controlCenter.enable();
 
         Main.layoutManager.addChrome(this.actor, {
             affectsStruts: false,
@@ -149,6 +166,24 @@ export class TopBar {
             ['topbar-show-window-title'], () => this._sync());
 
         this._sync();
+    }
+
+    // Looks and lights up like GNOME's own status buttons beside it
+    _iconButton(name, gicon, action) {
+        let button = new St.Button({
+            style_class: 'panel-button fusion-topbar-icon',
+            child: new St.Icon({
+                gicon,
+                style_class: 'system-status-icon',
+                y_expand: true,
+                y_align: Clutter.ActorAlign.FILL,
+            }),
+            accessible_name: name,
+            can_focus: true,
+            y_expand: true,
+        });
+        button.connect('clicked', action);
+        return button;
     }
 
     _focusedApp() {
@@ -241,9 +276,17 @@ export class TopBar {
         this._appMenu?.destroy();
         this._appMenu = null;
 
+        this._controlCenter?.disable();
+        this._controlCenter = null;
+
         this._media?.destroy();
         this._media = null;
 
+        this._notificationCenter?.disable();
+        this._notificationCenter = null;
+
+        let systemButton = Main.panel.statusArea.quickSettings;
+        systemButton.remove_style_class_name('fusion-topbar-status');
         // Hand the indicators back before our actors are destroyed
         this._systemIndicators?.destroy();
         this._systemIndicators = null;

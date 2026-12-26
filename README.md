@@ -68,8 +68,13 @@ fusion-panel@kushalshah0/
 │   ├── magnifier.js           # Dock magnification
 │   ├── taskbar.js             # App icons, favorites, running apps, DnD, badges
 │   ├── systemIndicators.js    # System tray reparenting
+│   ├── notificationCenter.js  # macOS-style notification centre (dock layout)
+│   ├── controlCenter.js       # macOS-style control centre (dock layout)
+│   ├── macSwitch.js           # On/off switch with a sliding knob
+│   ├── statusIcons.js         # Status icons in the top bar: which show, order, highlight
 │   ├── minimizeEffect.js      # Minimising into the app's dock icon
 │   ├── strut.js               # Space kept free of maximized windows
+│   ├── cards.js               # Card look shared by the two
 │   ├── workspaceIndicator.js  # Workspace dots/numbers
 │   ├── windowPreview.js       # Thumbnail previews on hover
 │   ├── contextMenu.js         # Right-click menus on app icons
@@ -94,6 +99,7 @@ fusion-panel@kushalshah0/
 │   └── animator.js           # Animation effects (show/hide, transitions)
 ├── utils/
 │   ├── settings.js           # GSettings helper class
+│   ├── keepWindowActive.js   # The window in use stays active while a menu is open
 │   └── theme.js              # Dark/light/graphite theme tracking
 └── schemas/
     └── org.gnome.shell.extensions.fusion-panel.gschema.xml
@@ -103,9 +109,13 @@ fusion-panel@kushalshah0/
 
 ### Two Layouts, Switchable
 
-- **Dock**: macOS-style top bar (app menu, now playing, status icons, clock; hides along with the dock when auto-hide is on) and a floating, magnifying glass dock with stacks and Trash
+- **Dock**: macOS-style top bar (app menu, now playing, status icons, Control Centre (frosted glass, sound output list; each status icon opens its own menu), clock; hides along with the dock when auto-hide is on) and a floating, magnifying glass dock with stacks and Trash
 - **Desktop panel**: Windows / dash-to-panel style taskbar: start button, apps (left or centred), tray and status icons, a two-line clock that opens the calendar and notifications, and a show desktop button at the end
 - **Dash-to-panel style** (Desktop panel → Style): GNOME's own tray, clock and workspace dots, full-height app tiles with a focus highlight, a dot per window (up to four) and a bar on the panel edge for the focused app. It matches dash-to-panel's look, measured side by side
+- **Notification centre** (dock layout): the clock slides in a macOS-style column from the right, notifications on top and the calendar, events and weather below; new notifications slide in at the top right
+- **Control centre** (dock layout): the status icons open GNOME's system menu as macOS-style cards: connections in one card, Do Not Disturb, thick Display and Sound sliders and what is playing. Click a round icon to switch something, its name to see the details
+- **Status icons** (dock layout): Wi-Fi, Bluetooth and VPN stay in the top bar even when not connected, each icon with its own highlight and menu. In the menu, a switch beside the name turns Wi-Fi, Bluetooth, the VPN or the sound on and off. A moon shows while Do Not Disturb is on. Show or hide them, the battery, sound and all other icons under Dock → Show in Top Bar
+- With a menu open the window in use stays active, as on a Mac: no grey title bar, no flicker between menus
 - Right-click an empty spot on the panel, dock or top bar to switch layouts, toggle auto-hide or open the settings
 - Presets in the settings: macOS Dock, Floating Panel, Desktop Panel, Centred Taskbar
 

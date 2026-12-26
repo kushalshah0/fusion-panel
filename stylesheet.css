@@ -983,3 +983,467 @@
 .popup-menu.panel-menu {
     margin-bottom: 0;
 }
+
+/* ===== NOTIFICATION CENTRE (dock layout) =====
+   GNOME's calendar menu as a macOS-style column of separate cards */
+.fusion-notification-center .datemenu-popover {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+
+.fusion-notification-center #calendarArea {
+    padding: 0 0 6px 0;
+    spacing: 10px;
+}
+
+.fusion-notification-center .message-list {
+    width: 360px;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.fusion-notification-center .message-list-sections {
+    margin: 0;
+    spacing: 8px;
+}
+
+.fusion-notification-center .message-list-section,
+.fusion-notification-center .message-list-section-list {
+    spacing: 8px;
+}
+
+.fusion-notification-center .message,
+.fusion-notification-center .events-button,
+.fusion-notification-center .world-clocks-button,
+.fusion-notification-center .weather-button {
+    border-radius: 16px;
+    margin: 0;
+}
+
+/* Just the words, as on macOS; the row with Do Not Disturb is right below */
+.fusion-notification-center .message-list-placeholder {
+    border-radius: 16px;
+    padding: 12px 14px;
+    margin-bottom: 54px;
+    font-size: 1em;
+    font-weight: bold;
+}
+
+.fusion-notification-center .message-list-controls {
+    border-radius: 16px;
+    padding: 8px 14px;
+    margin-top: 8px;
+}
+
+.fusion-notification-center .datemenu-calendar-column {
+    margin: 0;
+    spacing: 8px;
+}
+
+.fusion-notification-center .datemenu-displays-box {
+    spacing: 8px;
+}
+
+.fusion-notification-center .calendar {
+    border-radius: 16px;
+    margin: 0;
+    padding: 12px;
+}
+
+/* Spread the days over the width of the card, in lower rows */
+.fusion-notification-center .calendar .calendar-day {
+    width: 28px;
+    height: 28px;
+    margin: 1px 9px;
+}
+
+.fusion-notification-banners .notification-banner {
+    width: 360px;
+    border-radius: 16px;
+    margin: 6px;
+}
+
+/* The cards are see-through at the corners; the fade shows there is more */
+.fusion-notification-center .message-list StScrollBar {
+    width: 0;
+    min-width: 0;
+    padding: 0;
+}
+
+.fusion-notification-center .message-list StScrollBar StButton#vhandle {
+    background-color: transparent;
+}
+
+/* The blue macOS marks today and switched-on things with */
+.fusion-notification-center .calendar .calendar-today,
+.fusion-notification-center .calendar .calendar-today:hover,
+.fusion-notification-center .calendar .calendar-today:selected {
+    background-color: #0a84ff;
+    color: #ffffff;
+}
+
+/* ===== CONTROL CENTRE (dock layout) =====
+   GNOME's system menu as macOS-style cards on glass; panel/controlCenter.js arranges it */
+.fusion-control-center .quick-settings {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+
+.fusion-control-center .quick-settings-grid {
+    width: 364px;
+    spacing-rows: 8px;
+}
+
+.fusion-control-center .fusion-cc-card {
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.fusion-control-center.fusion-cards-light .fusion-cc-card {
+    border-color: rgba(0, 0, 0, 0.05);
+}
+
+.fusion-cc-glass .fusion-surface {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 6px 24px 0 rgba(0, 0, 0, 0.22);
+}
+
+.fusion-control-center .fusion-cc-title {
+    font-weight: bold;
+}
+
+.fusion-control-center .fusion-cc-subtitle {
+    font-size: 0.818em;
+}
+
+.fusion-control-center .quick-toggle .quick-toggle-title {
+    font-weight: bold;
+}
+
+/* Toggles: a round icon that turns blue, with the name and state beside it */
+.fusion-control-center .quick-toggle,
+.fusion-control-center .quick-menu-toggle {
+    min-width: 0;
+    max-width: 1000px;
+    min-height: 52px;
+}
+
+.fusion-control-center .fusion-cc-connection,
+.fusion-control-center .fusion-cc-connection .quick-toggle {
+    min-height: 44px;
+}
+
+/* Small squares: the icon with the name below */
+.fusion-control-center .fusion-cc-tile {
+    min-height: 64px;
+}
+
+.fusion-control-center .quick-toggle.fusion-cc-tile > StBoxLayout {
+    padding: 0 2px !important;
+    spacing: 4px;
+}
+
+.fusion-control-center .fusion-cc-tile .quick-toggle-icon {
+    icon-size: 18px;
+    padding: 7px;
+}
+
+.fusion-control-center .fusion-cc-tile .quick-toggle-title {
+    font-size: 0.8em;
+}
+
+/* Switched on is for the icon to say, not for the whole card */
+.fusion-control-center .quick-toggle:checked,
+.fusion-control-center .quick-toggle:checked:hover,
+.fusion-control-center .quick-toggle:checked:active {
+    color: inherit;
+}
+
+.fusion-control-center .fusion-cc-connection.quick-toggle,
+.fusion-control-center .fusion-cc-connection.quick-toggle:hover,
+.fusion-control-center .fusion-cc-connection.quick-toggle:active,
+.fusion-control-center .fusion-cc-connection.quick-toggle:checked,
+.fusion-control-center .quick-menu-toggle .quick-toggle,
+.fusion-control-center .quick-menu-toggle .quick-toggle:hover,
+.fusion-control-center .quick-menu-toggle .quick-toggle:active,
+.fusion-control-center .quick-menu-toggle .quick-toggle:checked,
+.fusion-control-center .quick-menu-toggle .quick-toggle:checked:hover,
+.fusion-control-center .quick-menu-toggle .quick-toggle:checked:active,
+.fusion-control-center .quick-menu-toggle .quick-toggle-arrow,
+.fusion-control-center .quick-menu-toggle .quick-toggle-arrow:checked {
+    background-color: transparent;
+    color: inherit;
+    border: none;
+}
+
+.fusion-control-center .quick-toggle > StBoxLayout {
+    padding: 0 10px !important;
+    spacing: 9px;
+}
+
+.fusion-control-center .quick-toggle .quick-toggle-icon {
+    icon-size: 16px;
+    padding: 6px;
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.17);
+}
+
+.fusion-control-center .quick-toggle:hover .quick-toggle-icon {
+    background-color: rgba(255, 255, 255, 0.26);
+}
+
+.fusion-control-center.fusion-cards-light .quick-toggle .quick-toggle-icon {
+    background-color: rgba(0, 0, 0, 0.1);
+}
+
+.fusion-control-center.fusion-cards-light .quick-toggle:hover .quick-toggle-icon {
+    background-color: rgba(0, 0, 0, 0.18);
+}
+
+.fusion-control-center .quick-toggle:checked .quick-toggle-icon,
+.fusion-control-center.fusion-cards-light .quick-toggle:checked .quick-toggle-icon,
+.fusion-control-center .quick-toggle-menu .header .icon.active {
+    background-color: #0a84ff;
+    color: #ffffff;
+}
+
+/* The purple of Focus */
+.fusion-control-center .fusion-cc-focus:checked .quick-toggle-icon,
+.fusion-control-center.fusion-cards-light .fusion-cc-focus:checked .quick-toggle-icon {
+    background-color: #5e5ce6;
+}
+
+.fusion-control-center .quick-menu-toggle .quick-toggle-arrow {
+    padding: 0 10px 0 2px;
+}
+
+.fusion-control-center .quick-menu-toggle .quick-toggle-arrow StIcon {
+    icon-size: 12px;
+}
+
+/* Sliders: a pill with the icon at its start and a round white knob */
+.fusion-control-center .quick-slider {
+    padding: 9px 12px 12px 12px;
+    background-color: transparent;
+}
+
+.fusion-control-center .quick-slider > StBoxLayout {
+    spacing: 7px;
+}
+
+.fusion-control-center .quick-slider .slider-bin {
+    padding: 0;
+}
+
+.fusion-cc-slider-line {
+    spacing: 8px;
+}
+
+/* GNOME's own, there for the input only. As large as what is seen */
+.fusion-control-center .slider {
+    color: transparent;
+    -barlevel-height: 26px;
+    -barlevel-border-width: 0;
+    -barlevel-background-color: transparent;
+    -barlevel-active-background-color: transparent;
+    -barlevel-overdrive-color: transparent;
+    -slider-handle-radius: 13px;
+    -slider-handle-border-width: 0;
+    -slider-handle-border-color: transparent;
+}
+
+.fusion-cc-track {
+    height: 26px;
+    border-radius: 13px;
+    background-color: rgba(0, 0, 0, 0.3);
+}
+
+.fusion-cards-light .fusion-cc-track {
+    background-color: rgba(0, 0, 0, 0.14);
+}
+
+.fusion-cc-track-fill {
+    border-radius: 13px;
+    background-color: #f4f4f6;
+}
+
+.fusion-cards-light .fusion-cc-track-fill {
+    background-color: #ffffff;
+}
+
+.fusion-cc-track-knob {
+    border-radius: 13px;
+    background-color: #ffffff;
+    box-shadow: 0 0 5px 0 rgba(0, 0, 0, 0.38);
+}
+
+.fusion-control-center .quick-slider .icon-button {
+    padding: 5px;
+    background-color: transparent;
+}
+
+.fusion-control-center .quick-slider .icon-button StIcon {
+    icon-size: 16px;
+}
+
+/* On the white of the track, in both themes */
+.fusion-control-center .quick-slider .fusion-cc-slider-icon,
+.fusion-control-center .quick-slider .fusion-cc-slider-icon:hover,
+.fusion-control-center .quick-slider .fusion-cc-slider-icon:insensitive {
+    color: rgba(0, 0, 0, 0.55);
+}
+
+.fusion-control-center .quick-slider .fusion-cc-round-button,
+.fusion-control-center .quick-settings-system-item .icon-button {
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.17);
+}
+
+.fusion-control-center .quick-slider .fusion-cc-round-button:hover,
+.fusion-control-center .quick-settings-system-item .icon-button:hover {
+    background-color: rgba(255, 255, 255, 0.28);
+}
+
+.fusion-control-center.fusion-cards-light .quick-slider .fusion-cc-round-button,
+.fusion-control-center.fusion-cards-light .quick-settings-system-item .icon-button {
+    background-color: rgba(0, 0, 0, 0.09);
+}
+
+.fusion-control-center.fusion-cards-light .quick-slider .fusion-cc-round-button:hover,
+.fusion-control-center.fusion-cards-light .quick-settings-system-item .icon-button:hover {
+    background-color: rgba(0, 0, 0, 0.18);
+}
+
+/* Now playing, and the row with battery, settings and power */
+.fusion-control-center .fusion-cc-media {
+    padding: 10px 12px;
+    spacing: 10px;
+}
+
+.fusion-control-center .fusion-cc-media-button {
+    border-radius: 99px;
+    padding: 6px;
+}
+
+.fusion-control-center .fusion-cc-media-button:hover {
+    background-color: rgba(127, 127, 127, 0.35);
+}
+
+.fusion-control-center .quick-settings-system-item {
+    padding: 0 2px;
+}
+
+.fusion-control-center .quick-settings-system-item .power-item,
+.fusion-control-center .quick-settings-system-item .power-item > StBoxLayout {
+    min-height: 0;
+    padding: 0 !important;
+    background-color: transparent;
+}
+
+.fusion-control-center .quick-settings-system-item .quick-toggle .quick-toggle-icon,
+.fusion-control-center.fusion-cards-light .quick-settings-system-item .quick-toggle .quick-toggle-icon {
+    background-color: transparent;
+}
+
+.fusion-control-center .quick-settings-system-item > StBoxLayout {
+    spacing: 8px;
+}
+
+.fusion-control-center .quick-settings-system-item .icon-button {
+    padding: 7px;
+}
+
+.fusion-control-center .quick-toggle-menu {
+    border-radius: 14px;
+    margin: 8px 10px 0 10px;
+    background-color: rgba(255, 255, 255, 0.11);
+}
+
+.fusion-control-center.fusion-cards-light .quick-toggle-menu {
+    background-color: rgba(255, 255, 255, 0.6);
+}
+
+.fusion-control-center .quick-toggle-menu .header .icon {
+    icon-size: 16px;
+    padding: 6px;
+}
+
+.fusion-control-center .quick-toggle-menu .header .title {
+    font-size: 1em;
+    font-weight: bold;
+}
+
+/* Switches in the lists; themes have them as pictures, in their own colour */
+.fusion-control-center .toggle-switch {
+    background-image: url("icons/switch-off.svg");
+}
+
+.fusion-control-center .toggle-switch:checked {
+    background-image: url("icons/switch-on.svg");
+}
+
+/* The switch beside the name in the menu of one status icon */
+.fusion-switch {
+    width: 38px;
+    height: 22px;
+    border-radius: 11px;
+    background-color: rgba(255, 255, 255, 0.24);
+    transition-duration: 180ms;
+}
+
+.fusion-cards-light .fusion-switch {
+    background-color: rgba(0, 0, 0, 0.16);
+}
+
+.fusion-switch:checked,
+.fusion-cards-light .fusion-switch:checked {
+    background-color: #0a84ff;
+}
+
+.fusion-switch-knob {
+    width: 18px;
+    height: 18px;
+    margin: 0 2px;
+    border-radius: 9px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* The part of one status icon: its list is right on the glass. The icon ends 3px
+   above the bottom of the bar; leave the same gap as the full menu does */
+.fusion-control-center.fusion-cc-part .popup-menu-boxpointer {
+    -arrow-rise: 9px;
+}
+
+.fusion-control-center.fusion-cc-part .quick-settings-grid {
+    width: 300px;
+    spacing-rows: 4px;
+}
+
+.fusion-control-center.fusion-cc-small .quick-settings-grid {
+    width: 230px;
+}
+
+.fusion-control-center.fusion-cc-small .quick-toggle-menu .popup-menu-item {
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+
+.fusion-control-center.fusion-cc-part .quick-toggle-menu,
+.fusion-control-center.fusion-cards-light.fusion-cc-part .quick-toggle-menu {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    margin: 0 10px;
+    padding: 0;
+}
+
+/* "Turn on Bluetooth to connect": GNOME leaves it hardly any width */
+.fusion-control-center .bt-menu-placeholder.popup-menu-item {
+    padding: 12px;
+}

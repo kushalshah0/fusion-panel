@@ -4,6 +4,7 @@ import { PanelManager } from './panel/panelManager.js';
 import { PointerManager } from './pointer/pointerManager.js';
 import { SettingsManager } from './utils/settings.js';
 import { initTheme, destroyTheme } from './utils/theme.js';
+import { keepWindowActive } from './utils/keepWindowActive.js';
 
 // Extensions that also replace the panel or dash and fight over the same space
 const CONFLICTING = [
@@ -21,6 +22,7 @@ export default class FusionPanelExtension extends Extension {
             initTheme(this._settings);
             this._warnAboutConflicts();
             this._skipOverviewAtLogin();
+            this._undoKeepActive = keepWindowActive();
 
             this._panelManager = new PanelManager(this._settings, this);
             this._panelManager.enable();
@@ -67,6 +69,8 @@ export default class FusionPanelExtension extends Extension {
 
         try {
             this._restoreOverview();
+            this._undoKeepActive?.();
+            this._undoKeepActive = null;
             this._pointer?.disable();
             this._pointer = null;
             this._panelManager?.disable();
