@@ -837,6 +837,11 @@
     font-feature-settings: "tnum";
 }
 
+/* Internet speed: digits of one width, so it moves less */
+.fusion-net-speed {
+    font-feature-settings: "tnum";
+}
+
 /* ===== DASH-TO-PANEL STYLE (panel-style DESKTOP) =====
    Measured from dash-to-panel: 46px tiles filling the panel height, a
    #eeeeee 25% focus highlight, 3px running dots and a full-width bar for

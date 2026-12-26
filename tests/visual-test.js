@@ -418,6 +418,27 @@
         pm()._settings.set('screenshot-thumbnail', true);
         delete thumbnail._show;
 
+        await step('Internet speed');
+        if (!pm()._settings.get('show-net-speed')) {
+            let meter = Main.extensionManager.lookup('fusion-panel@kushalshah0').stateObj._netSpeed;
+            pm()._settings.set('show-net-speed', true);
+            await sleep(300);
+            await check('In the top bar',
+                meter._indicator.mapped && pm()._topBar.actor.contains(meter._indicator));
+            // Half a second ago, 1 MB less received and 20 kB less sent on one card; one new card
+            let card = (received, sent) => new Map([['a', [received, sent]]]);
+            let read = meter._read;
+            meter._last = { cards: card(1e6, 1e6), time: 0 };
+            meter._read = () => ({ cards: card(2e6, 1.02e6).set('b', [9e9, 9e9]), time: 5e5 });
+            meter._update();
+            meter._read = read;
+            await check('The right speeds', meter._label.text === '↓ 2.0 MB/s  ↑ 40 KB/s', meter._label.text);
+            meter._last = meter._read();
+            pm()._settings.set('show-net-speed', false);
+            await sleep(300);
+            await check('Gone when turned off', !Main.panel.statusArea['fusion-net-speed'] && !meter._timeoutId);
+        }
+
         await step('Volume pop-up');
         let osd = pm()._osd;
         Main.osdWindowManager.show(-1, new Gio.ThemedIcon({ name: 'audio-volume-high-symbolic' }), null, 0.5, 1);

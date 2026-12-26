@@ -6,6 +6,7 @@ import { TouchpadSwipes } from './pointer/touchpadSwipes.js';
 import { WindowButtons } from './windows/windowButtons.js';
 import { ScreenshotThumbnail } from './screenshots/screenshotThumbnail.js';
 import { LockScreen } from './lock/lockScreen.js';
+import { NetSpeed } from './panel/netSpeed.js';
 import { MacTerminal } from './terminal/macTerminal.js';
 import { SettingsManager } from './utils/settings.js';
 import { initTheme, destroyTheme } from './utils/theme.js';
@@ -31,6 +32,9 @@ export default class FusionPanelExtension extends Extension {
 
             this._panelManager = new PanelManager(this._settings, this);
             this._panelManager.enable();
+
+            this._netSpeed = new NetSpeed(this._settings);
+            this._netSpeed.enable();
 
             this._pointer = new PointerManager(this._settings, this.dir);
             this._pointer.enable();
@@ -104,6 +108,8 @@ export default class FusionPanelExtension extends Extension {
             this._windowButtons = null;
             this._pointer?.disable();
             this._pointer = null;
+            this._netSpeed?.disable();
+            this._netSpeed = null;
             this._panelManager?.disable();
             this._panelManager = null;
             // At the lock screen GNOME hid the clock and more just before we gave them back

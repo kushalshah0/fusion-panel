@@ -605,6 +605,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         let desktopGroup = new Adw.PreferencesGroup({ title: 'Desktop' });
         desktopGroup.add(this._switchRow(settings, 'show-desktop-hot-corner', 'Show Desktop Hot Corner',
             'Push the pointer into the bottom-right corner to hide all windows; again to bring them back'));
+        desktopGroup.add(this._switchRow(settings, 'show-net-speed', 'Internet Speed',
+            'Download and upload among the status icons'));
         desktopGroup.add(this._comboRow(settings, 'scroll-panel-action', 'Scroll on Panel or Dock', '',
             [['WINDOWS', 'Cycle windows'], ['WORKSPACE', 'Switch workspace'], ['VOLUME', 'Change volume'], ['NONE', 'Nothing']]));
         desktopGroup.add(this._switchRow(settings, 'mac-window-buttons', 'Mac Window Buttons',

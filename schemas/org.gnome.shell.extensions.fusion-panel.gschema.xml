@@ -329,6 +329,11 @@
       <summary>Show all other status icons in the top bar</summary>
     </key>
 
+    <key name="show-net-speed" type="b">
+      <default>false</default>
+      <summary>Show the download and upload speed in the bar</summary>
+    </key>
+
     <key name="show-desktop-hot-corner" type="b">
       <default>false</default>
       <summary>Bottom-right hot corner shows the desktop</summary>

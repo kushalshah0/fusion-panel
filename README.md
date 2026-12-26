@@ -208,7 +208,8 @@ Uses GNOME's own clock and calendar menu (format follows GNOME's Date & Time set
 ### System Indicators
 
 - Network, Bluetooth, Volume, Power indicators
-- Indicators from other extensions (network speed, app tray icons…), whenever they appear
+- Internet speed (off at first): download and upload, every 3 seconds, counting real network cards only
+- Indicators from other extensions (app tray icons…), whenever they appear
 - Quick Settings menu (GNOME 45+)
 - Aggregate menu (GNOME 44 and below)
 
@@ -349,7 +350,7 @@ Enable debugging in extension.js by adding more log statements.
 ### Testing
 
 `tests/visual-test.sh` runs a headless GNOME Shell and plays through every
-feature with a virtual pointer and keyboard (113 checks), with a live viewer
+feature with a virtual pointer and keyboard (116 checks), with a live viewer
 window. Settings stay in memory, so your desktop and dconf are untouched.
 Screenshots and a video of the run end up in `/tmp/fusion-visual`.
 
