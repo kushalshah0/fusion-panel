@@ -6,7 +6,7 @@ A modern, customizable panel replacement for GNOME Shell with a floating taskbar
 
 Fusion Panel replaces the default GNOME top panel. It has two layouts:
 
-- **Dock** (default): a thin translucent top bar (logo, focused app name and its menu, window title, status icons, clock) plus a floating, centred dock with macOS-style magnification
+- **Dock** (default): a thin translucent top bar (logo with its system menu, focused app name and its menu, window title, status icons, clock) plus a floating, centred dock with macOS-style magnification
 - **Panel**: a single full-width (or floating) bar with taskbar and status icons
 
 Features:
@@ -63,6 +63,7 @@ fusion-panel@kushalshah0/
 ├── panel/
 │   ├── panelManager.js         # Panel creation, layout, multi-monitor, auto-hide
 │   ├── topBar.js              # Top bar (Dock layout)
+│   ├── logoMenu.js            # Menu of the logo: settings, sleep, shut down, lock
 │   ├── dock.js                # Floating dock (Dock layout)
 │   ├── dockItem.js            # Non-app dock icons (Applications button, ...)
 │   ├── magnifier.js           # Dock magnification
@@ -119,7 +120,7 @@ fusion-panel@kushalshah0/
 
 ### Two Layouts, Switchable
 
-- **Dock**: macOS-style top bar (app menu, now playing, status icons, Spotlight, Control Centre (frosted glass, sound output list; each status icon opens its own menu), clock; hides along with the dock when auto-hide is on) and a floating, magnifying glass dock with stacks and Trash
+- **Dock**: macOS-style top bar (logo menu with settings, sleep, restart, shut down and lock; app menu, now playing, status icons, Spotlight, Control Centre (frosted glass, sound output list; each status icon opens its own menu), clock; hides along with the dock when auto-hide is on) and a floating, magnifying glass dock with stacks and Trash
 - **Desktop panel**: Windows / dash-to-panel style taskbar: start button, apps (left or centred), tray and status icons, a two-line clock that opens the calendar and notifications, and a show desktop button at the end
 - **Dash-to-panel style** (Desktop panel → Style): GNOME's own tray, clock and workspace dots, full-height app tiles with a focus highlight, a dot per window (up to four) and a bar on the panel edge for the focused app. It matches dash-to-panel's look, measured side by side
 - **Notification centre** (dock layout): the clock slides in a macOS-style column from the right, notifications on top and the calendar, events and weather below; new notifications slide in at the top right

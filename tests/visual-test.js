@@ -193,6 +193,20 @@
         pos = [endX + 20, endY + 25];
         await away();
 
+        await step('Clicking the logo: the system menu');
+        await hover(topBar._logo, 300);
+        await click();
+        await sleep(500);
+        let logoItems = topBar._logoMenu.menu._getMenuItems()
+            .filter(i => i.visible && i.label?.text).map(i => i.label.text);
+        await check('It has settings, power and lock', topBar._logoMenu.menu.isOpen && topBar._logo.checked &&
+            logoItems[0] === 'About This Computer' && logoItems.includes('System Settings…') &&
+            logoItems.includes('Lock Screen'), logoItems.join(', '));
+        await shot('logo-menu');
+        await key(Clutter.KEY_Escape);
+        await check('Escape closes it', !topBar._logoMenu.menu.isOpen && !topBar._logo.checked);
+        await away();
+
         await step('Clicking the clock: notification centre');
         let clockButton = Main.panel.statusArea.dateMenu;
         await hover(clockButton, 400);

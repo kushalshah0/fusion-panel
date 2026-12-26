@@ -12,6 +12,7 @@ import { addStrut } from './strut.js';
 import { Animator } from '../animations/animator.js';
 import { AppContextMenu } from './contextMenu.js';
 import { MediaIndicator } from './mediaIndicator.js';
+import { LogoMenu } from './logoMenu.js';
 import { attachLayoutMenu } from './layoutMenu.js';
 import { attachPanelScroll } from './scrollActions.js';
 import { WindowTracker, DYNAMIC_OPACITY_DISTANCE } from './windowTracker.js';
@@ -69,7 +70,9 @@ export class TopBar {
             style_class: 'fusion-topbar-button fusion-topbar-logo',
             child: new St.Icon({ icon_name: 'start-here-symbolic', style_class: 'fusion-topbar-logo-icon' }),
         });
-        this._logo.connect('clicked', () => Main.overview.toggle());
+        this._logoMenu = new LogoMenu(this._logo, 'TOP');
+        this._logoMenu.menu.connect('open-state-changed', (menu, open) => (this._logo.checked = open));
+        this._logo.connect('clicked', () => this._logoMenu.popup());
         left.add_child(this._logo);
 
         this._appButton = new St.Button({
@@ -278,6 +281,8 @@ export class TopBar {
 
         this._appMenu?.destroy();
         this._appMenu = null;
+        this._logoMenu?.destroy();
+        this._logoMenu = null;
 
         this._controlCenter?.disable();
         this._controlCenter = null;
