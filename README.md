@@ -68,6 +68,7 @@ fusion-panel@kushalshah0/
 │   ├── magnifier.js           # Dock magnification
 │   ├── taskbar.js             # App icons, favorites, running apps, DnD, badges
 │   ├── systemIndicators.js    # System tray reparenting
+│   ├── minimizeEffect.js      # Minimising into the app's dock icon
 │   ├── strut.js               # Space kept free of maximized windows
 │   ├── workspaceIndicator.js  # Workspace dots/numbers
 │   ├── windowPreview.js       # Thumbnail previews on hover
@@ -89,6 +90,7 @@ fusion-panel@kushalshah0/
 │   ├── wholeRedraw.js         # Keeps live blur free of faint boxes
 │   └── roundedCorners.js      # GLSL rounded-corner mask for static blur
 ├── animations/
+│   ├── genie.js              # Genie effect for minimising into the dock
 │   └── animator.js           # Animation effects (show/hide, transitions)
 ├── utils/
 │   ├── settings.js           # GSettings helper class
@@ -176,7 +178,7 @@ Uses GNOME's own clock and calendar menu (format follows GNOME's Date & Time set
 ### Animations
 
 - Smooth show/hide transitions
-- Windows minimize into their dock/panel icon
+- Windows minimize into their app's icon, in the dock with the genie effect; click the icon to bring them back
 - Launch bounce that repeats until the app's window appears
 - Icons grow in and shrink out as apps open and close; running dots fade
 - Pressed icons darken; workspace pill and app name animate

@@ -228,6 +228,25 @@
         await check('Clicking again restores and focuses it',
             await until(() => !editorWin.minimized && global.display.focus_window === editorWin, 2000));
 
+        await step('Minimising pours the window into its app icon');
+        let effects = () => pm()._minimizeEffect._effects.size;
+        let itemCount = dock()._extraItems.length;
+        editorWin.minimize();
+        await check('The genie effect plays', await until(() => effects() === 1, 1000));
+        let target = dock().placeOf(button(EDITOR));
+        let [iconX] = button(EDITOR).get_transformed_position();
+        await check('It goes to the app icon', Math.abs(target.x - iconX) < 2, `${target.x} ${iconX}`);
+        await shot('genie');
+        await check('Nothing is added to the dock', await until(() => effects() === 0, 3000) &&
+            dock()._extraItems.length === itemCount);
+        await sleep(400);
+        await hover(button(EDITOR), 400);
+        await shot('minimised-window');
+        await click();
+        await check('A click on the icon brings the window back', await until(() => !editorWin.minimized &&
+            effects() === 0 && editorWin.get_compositor_private().opacity === 255, 3000));
+        await away();
+
         await step('Pushing against the edges of a fullscreen app');
         editorWin.make_fullscreen();
         let zone = dock().actor;

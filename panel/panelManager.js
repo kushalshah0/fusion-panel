@@ -15,6 +15,7 @@ import { GlassSurface } from '../blur/glass.js';
 import { Dock } from './dock.js';
 import { TopBar } from './topBar.js';
 import { addStrut } from './strut.js';
+import { MinimizeEffect } from './minimizeEffect.js';
 import { currentTheme, trackTheme } from '../utils/theme.js';
 import { AppHotkeys } from './hotkeys.js';
 import { ShowDesktopCorner, DesktopToggle } from './showDesktop.js';
@@ -343,6 +344,7 @@ class PanelInstance {
     }
 }
 
+
 // ============================================
 // Main Panel Manager (Multi-Monitor)
 // ============================================
@@ -423,6 +425,10 @@ export class PanelManager {
             this._panels.push(panel);
         }
 
+        if (dockMode && this._panels.length) {
+            this._minimizeEffect = new MinimizeEffect(this._panels, this._desktopToggle);
+            this._minimizeEffect.enable();
+        }
     }
 
     _primaryPanel() {
@@ -447,6 +453,8 @@ export class PanelManager {
     }
 
     _destroyPanels() {
+        this._minimizeEffect?.disable();
+        this._minimizeEffect = null;
 
         this._panels.forEach(p => p.disable());
         this._panels = [];
