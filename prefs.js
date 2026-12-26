@@ -3,7 +3,11 @@ import Gtk from 'gi://Gtk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Cairo from 'cairo';
+import { listThemes, loadCursor } from './pointer/cursorThemes.js';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+// Bookkeeping of the extension, not a user setting
+const INTERNAL_KEYS = ['pointer-saved'];
 
 // One-click looks; every other key keeps its current value
 const PRESETS = {
@@ -68,6 +72,7 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         window.add(this._dockPage(settings));
         window.add(this._panelPage(settings));
         window.add(this._appsPage(settings));
+        window.add(this._pointerPage(settings));
         window.add(this._behaviorPage(settings));
         window.add(this._aboutPage(settings, window));
 
@@ -491,6 +496,59 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
     }
 
     // ==========================================
+    // POINTER
+    // ==========================================
+    _pointerPage(settings) {
+        let page = new Adw.PreferencesPage({
+            title: 'Pointer',
+            icon_name: 'input-mouse-symbolic',
+        });
+
+        let themes = listThemes(this.path);
+        let previewGroup = new Adw.PreferencesGroup();
+        let box = new Gtk.Box({
+            css_classes: ['card'], homogeneous: true, height_request: 110,
+        });
+        previewGroup.add(box);
+        page.add(previewGroup);
+
+        let showPreview = () => {
+            while (box.get_first_child())
+                box.remove(box.get_first_child());
+            let dir = themes.find(t => t.id === settings.get_string('pointer-theme'))?.dir;
+            let size = settings.get_int('pointer-size');
+            for (let name of ['default', 'pointer', 'text', 'grab', 'ew-resize', 'not-allowed', 'wait']) {
+                let cursor = dir && loadCursor(dir, name, size);
+                if (cursor)
+                    box.append(new Gtk.Picture({
+                        paintable: cursor, can_shrink: false,
+                        halign: Gtk.Align.CENTER, valign: Gtk.Align.CENTER,
+                    }));
+            }
+        };
+        showPreview();
+        ['pointer-theme', 'pointer-size'].forEach(key => this._follow(settings, key, box, showPreview));
+
+        let group = new Adw.PreferencesGroup({
+            description: 'Apps that are already open may keep the old pointer until they are restarted',
+        });
+        group.add(this._switchRow(settings, 'pointer-enabled', 'Change the Mouse Pointer',
+            'Turning this off brings your previous pointer back'));
+        let rows = [
+            this._comboRow(settings, 'pointer-theme', 'Theme', '', themes.map(t => [t.id, t.name])),
+            this._intRow(settings, 'pointer-size', 'Size', 'Size in pixels', 16, 96, 8),
+            this._switchRow(settings, 'pointer-shake', 'Shake to Find',
+                'Shake the mouse to enlarge the pointer for a moment'),
+        ];
+        for (let row of rows) {
+            settings.bind('pointer-enabled', row, 'sensitive', Gio.SettingsBindFlags.GET);
+            group.add(row);
+        }
+        page.add(group);
+        return page;
+    }
+
+    // ==========================================
     // BEHAVIOR
     // ==========================================
     _behaviorPage(settings) {
@@ -598,7 +656,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             css_classes: ['destructive-action'],
         });
         resetButton.connect('clicked', () => {
-            settings.settings_schema.list_keys().forEach(key => settings.reset(key));
+            settings.settings_schema.list_keys().filter(key => !INTERNAL_KEYS.includes(key))
+                .forEach(key => settings.reset(key));
             this._toast(window, 'Settings reset');
         });
         resetRow.add_suffix(resetButton);
@@ -652,6 +711,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
     serializeSettings(settings) {
         let data = {};
         for (let key of settings.settings_schema.list_keys()) {
+            if (INTERNAL_KEYS.includes(key))
+                continue;
             let value = settings.get_user_value(key);
             if (value)
                 data[key] = value.print(true);
@@ -663,7 +724,7 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
     applySerialized(settings, bytes) {
         let json = JSON.parse(new TextDecoder().decode(bytes));
         let schema = settings.settings_schema;
-        let keys = schema.list_keys();
+        let keys = schema.list_keys().filter(key => !INTERNAL_KEYS.includes(key));
         let count = 0;
 
         for (let [key, text] of Object.entries(json.settings ?? {})) {

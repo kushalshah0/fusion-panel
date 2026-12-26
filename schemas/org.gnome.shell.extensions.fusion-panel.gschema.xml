@@ -353,5 +353,31 @@
       <summary>Show a window at its real place while its preview is hovered</summary>
     </key>
 
+    <key name="pointer-enabled" type="b">
+      <default>false</default>
+      <summary>Use the mouse pointer chosen here instead of the system one</summary>
+    </key>
+
+    <key name="pointer-theme" type="s">
+      <default>'Fusion-White'</default>
+      <summary>Cursor theme</summary>
+    </key>
+
+    <key name="pointer-size" type="i">
+      <default>24</default>
+      <range min="16" max="96"/>
+      <summary>Pointer size in pixels</summary>
+    </key>
+
+    <key name="pointer-shake" type="b">
+      <default>true</default>
+      <summary>Shaking the mouse enlarges the pointer for a moment</summary>
+    </key>
+
+    <key name="pointer-saved" type="s">
+      <default>''</default>
+      <summary>Internal: the system pointer to go back to</summary>
+    </key>
+
   </schema>
 </schemalist>

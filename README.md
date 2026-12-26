@@ -76,6 +76,14 @@ fusion-panel@kushalshah0/
 │   ├── appBadge.js            # Notification badges
 │   ├── dragDrop.js            # Drag and drop for reordering
 │   └── autoHide.js            # Auto-hide logic
+├── pointer/
+│   ├── pointerManager.js      # Applies and restores the cursor theme
+│   ├── shakeToFind.js         # Enlarges the pointer when the mouse is shaken
+│   ├── shakeDetector.js       # Recognises a shake
+│   ├── big-pointer.py         # Enlarges the real pointer (X11, needs python3)
+│   ├── overlayPointer.js      # Draws a big pointer (Wayland)
+│   └── cursorThemes.js        # Finds and reads cursor themes (settings page)
+├── cursors/                    # Fusion pointers, built by tools/build-cursors.py
 ├── blur/
 │   ├── glass.js               # Glass surface: live/static blur, tint, border
 │   ├── wholeRedraw.js         # Keeps live blur free of faint boxes
@@ -140,6 +148,17 @@ fusion-panel@kushalshah0/
 - **Window Previews**: Thumbnail previews on hover; middle-click closes a window, and resting on one peeks at it
 - **Context Menu**: Right-click for app options
 - **Notification Badges**: Show unread counts
+
+### Mouse Pointer
+
+- White or black macOS-style pointers, or any installed cursor theme, in any size
+- Shake the mouse to enlarge the pointer for a moment
+- Turning it off (or disabling the extension) brings the previous pointer back
+- The Fusion pointers are drawn by `tools/build-cursors.py`; while in use they are linked into `~/.icons`
+
+### Clock
+
+Uses GNOME's own clock and calendar menu (format follows GNOME's Date & Time settings).
 
 ### Workspace Indicator
 
@@ -217,6 +236,10 @@ and export/import/reset of all settings.
 | `auto-hide-mode` | string | "ALWAYS" | ALWAYS, or WINDOWS to hide only while a window overlaps |
 | `toggle-auto-hide-shortcut` | strings | Super+I | Turns auto-hide on or off |
 | `login-to-desktop` | boolean | true | Skip the overview after login |
+| `pointer-enabled` | boolean | false | Use the pointer chosen here |
+| `pointer-theme` | string | "Fusion-White" | Cursor theme (Fusion-White, Fusion-Black or an installed one) |
+| `pointer-size` | int | 24 | Pointer size in pixels (16-96) |
+| `pointer-shake` | boolean | true | Shaking the mouse enlarges the pointer |
 | `enable-drag-drop` | boolean | true | Enable drag and drop |
 | `enable-badges` | boolean | true | Show notification badges |
 | `show-workspace-indicator` | boolean | true | Show workspace dots |

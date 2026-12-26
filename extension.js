@@ -1,6 +1,7 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { PanelManager } from './panel/panelManager.js';
+import { PointerManager } from './pointer/pointerManager.js';
 import { SettingsManager } from './utils/settings.js';
 import { initTheme, destroyTheme } from './utils/theme.js';
 
@@ -23,6 +24,9 @@ export default class FusionPanelExtension extends Extension {
 
             this._panelManager = new PanelManager(this._settings, this);
             this._panelManager.enable();
+
+            this._pointer = new PointerManager(this._settings, this.dir);
+            this._pointer.enable();
 
             log('[Fusion Panel] Enabled successfully!');
         } catch (e) {
@@ -63,6 +67,8 @@ export default class FusionPanelExtension extends Extension {
 
         try {
             this._restoreOverview();
+            this._pointer?.disable();
+            this._pointer = null;
             this._panelManager?.disable();
             this._panelManager = null;
 
