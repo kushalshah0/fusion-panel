@@ -438,6 +438,16 @@
       <summary>Shaking the mouse enlarges the pointer for a moment</summary>
     </key>
 
+    <key name="mac-window-buttons" type="b">
+      <default>false</default>
+      <summary>Round, coloured window buttons on the left, as on a Mac</summary>
+    </key>
+
+    <key name="window-buttons-saved" type="s">
+      <default>''</default>
+      <summary>Internal: the side of the window buttons to go back to</summary>
+    </key>
+
     <key name="pointer-saved" type="s">
       <default>''</default>
       <summary>Internal: the system pointer to go back to</summary>

@@ -3,6 +3,7 @@ import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { PanelManager } from './panel/panelManager.js';
 import { PointerManager } from './pointer/pointerManager.js';
 import { TouchpadSwipes } from './pointer/touchpadSwipes.js';
+import { WindowButtons } from './windows/windowButtons.js';
 import { SettingsManager } from './utils/settings.js';
 import { initTheme, destroyTheme } from './utils/theme.js';
 import { keepWindowActive } from './utils/keepWindowActive.js';
@@ -30,6 +31,9 @@ export default class FusionPanelExtension extends Extension {
 
             this._pointer = new PointerManager(this._settings, this.dir);
             this._pointer.enable();
+
+            this._windowButtons = new WindowButtons(this._settings, this.dir);
+            this._windowButtons.enable();
 
             this._swipes = new TouchpadSwipes(this._settings, this.dir,
                 () => this._panelManager.appSwipes);
@@ -78,6 +82,8 @@ export default class FusionPanelExtension extends Extension {
             this._undoKeepActive = null;
             this._swipes?.disable();
             this._swipes = null;
+            this._windowButtons?.disable();
+            this._windowButtons = null;
             this._pointer?.disable();
             this._pointer = null;
             this._panelManager?.disable();

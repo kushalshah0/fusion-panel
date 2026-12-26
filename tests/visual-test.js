@@ -309,6 +309,36 @@
         await check('And goes with it', await until(() => !moon.visible, 1500));
         banners.set_boolean('show-banners', hadBanners);
 
+        await step('Mac window buttons');
+        if (!pm()._settings.get('mac-window-buttons')) {
+            let wmPreferences = new Gio.Settings({ schema_id: 'org.gnome.desktop.wm.preferences' });
+            let styles = ['gtk-3.0', 'gtk-4.0'].map(folder =>
+                GLib.build_filenamev([GLib.get_user_config_dir(), folder, 'gtk.css']));
+            let read = path => GLib.file_test(path, GLib.FileTest.EXISTS)
+                ? new TextDecoder().decode(GLib.file_get_contents(path)[1]) : null;
+            let before = JSON.stringify([wmPreferences.get_string('button-layout'), styles.map(read)]);
+            pm()._settings.set('mac-window-buttons', true);
+            await sleep(300);
+            await check('On the left, with a style for apps',
+                wmPreferences.get_string('button-layout').startsWith('close') &&
+                styles.every(path => read(path)?.startsWith('@import')));
+            Main.overview.show();
+            await sleep(900);
+            let preview = Main.overview._overview.controls._workspacesDisplay._workspacesViews[0]
+                ._workspaces[0]._windows[0];
+            preview.showOverlay(false);
+            await sleep(300);
+            await check('The cross in the overview stays on the right',
+                preview._closeButton.get_transformed_position()[0] >
+                preview.get_transformed_position()[0] + preview.get_transformed_size()[0] / 2);
+            Main.overview.hide();
+            await until(() => !Main.overview.visible, 1500);
+            pm()._settings.set('mac-window-buttons', false);
+            await sleep(300);
+            await check('Off again: all as before', before ===
+                JSON.stringify([wmPreferences.get_string('button-layout'), styles.map(read)]));
+        }
+
         await step('Volume pop-up');
         let osd = pm()._osd;
         Main.osdWindowManager.show(-1, new Gio.ThemedIcon({ name: 'audio-volume-high-symbolic' }), null, 0.5, 1);

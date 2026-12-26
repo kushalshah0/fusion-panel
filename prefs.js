@@ -7,7 +7,7 @@ import { listThemes, loadCursor } from './pointer/cursorThemes.js';
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 // Bookkeeping of the extension, not a user setting
-const INTERNAL_KEYS = ['pointer-saved'];
+const INTERNAL_KEYS = ['pointer-saved', 'window-buttons-saved'];
 
 // One-click looks; every other key keeps its current value
 const PRESETS = {
@@ -606,6 +606,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'Push the pointer into the bottom-right corner to hide all windows; again to bring them back'));
         desktopGroup.add(this._comboRow(settings, 'scroll-panel-action', 'Scroll on Panel or Dock', '',
             [['WINDOWS', 'Cycle windows'], ['WORKSPACE', 'Switch workspace'], ['VOLUME', 'Change volume'], ['NONE', 'Nothing']]));
+        desktopGroup.add(this._switchRow(settings, 'mac-window-buttons', 'Mac Window Buttons',
+            'Red, yellow and green on the left. The desktop restarts for a moment; reopen your apps to see it in all of them'));
         desktopGroup.add(this._switchRow(settings, 'small-osd', 'Small Volume and Brightness Pop-up',
             'A capsule low on the screen, as on a Mac, instead of GNOME\'s own'));
         desktopGroup.add(this._switchRow(settings, 'dynamic-opacity', 'Dynamic Opacity',

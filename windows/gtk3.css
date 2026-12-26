@@ -1,0 +1,57 @@
+/* The same for GTK 3 apps. Only the button under the pointer shows its sign: GTK 3
+   does not tell the others. Its buttons can't be less than 16px wide, so the circle
+   of 14px is a picture in them */
+button.titlebutton.close,
+button.titlebutton.minimize,
+button.titlebutton.maximize {
+    min-width: 16px;
+    min-height: 16px;
+    margin: 0 -3px 0 -4px;
+    padding: 4px;
+    border: none;
+    color: transparent;
+    -gtk-icon-shadow: none;
+    background: radial-gradient(circle 8px at center, rgba(127, 127, 127, 0.42) 6.6px, transparent 7.4px);
+    box-shadow: none;
+    opacity: 1;
+}
+
+button.titlebutton.close {
+    margin-left: 3px;
+}
+
+button.titlebutton.close:not(:backdrop) {
+    background: radial-gradient(circle 8px at center, #ff5f57 6.6px, transparent 7.4px);
+}
+
+button.titlebutton.close:hover {
+    background: url("close.svg") center / 14px 14px no-repeat, radial-gradient(circle 8px at center, #ff5f57 6.6px, transparent 7.4px);
+}
+
+button.titlebutton.close:active {
+    background: url("close.svg") center / 14px 14px no-repeat, radial-gradient(circle 8px at center, #bf4741 6.6px, transparent 7.4px);
+}
+
+button.titlebutton.minimize:not(:backdrop) {
+    background: radial-gradient(circle 8px at center, #febc2e 6.6px, transparent 7.4px);
+}
+
+button.titlebutton.minimize:hover {
+    background: url("minimize.svg") center / 14px 14px no-repeat, radial-gradient(circle 8px at center, #febc2e 6.6px, transparent 7.4px);
+}
+
+button.titlebutton.minimize:active {
+    background: url("minimize.svg") center / 14px 14px no-repeat, radial-gradient(circle 8px at center, #bf8d23 6.6px, transparent 7.4px);
+}
+
+button.titlebutton.maximize:not(:backdrop) {
+    background: radial-gradient(circle 8px at center, #28c840 6.6px, transparent 7.4px);
+}
+
+button.titlebutton.maximize:hover {
+    background: url("zoom.svg") center / 14px 14px no-repeat, radial-gradient(circle 8px at center, #28c840 6.6px, transparent 7.4px);
+}
+
+button.titlebutton.maximize:active {
+    background: url("zoom.svg") center / 14px 14px no-repeat, radial-gradient(circle 8px at center, #1e9630 6.6px, transparent 7.4px);
+}
