@@ -599,6 +599,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'Open Spotlight (shortcut, empty = none)'));
         page.add(searchGroup);
 
+        this._addTouchpadGroup(page, settings);
+
         let desktopGroup = new Adw.PreferencesGroup({ title: 'Desktop' });
         desktopGroup.add(this._switchRow(settings, 'show-desktop-hot-corner', 'Show Desktop Hot Corner',
             'Push the pointer into the bottom-right corner to hide all windows; again to bring them back'));
@@ -620,6 +622,61 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         page.add(animGroup);
 
         return page;
+    }
+
+    // Touchpads with gestures of their own need no switch and no permission
+    _addTouchpadGroup(page, settings) {
+        let script = `${this.path}/pointer/touchpad-swipes.py`;
+        let access = this._output(['python3', script, '--check']);
+        let isOld = access === 'ok' || access === 'denied';
+
+        let group = new Adw.PreferencesGroup({
+            title: 'Touchpad',
+            description: isOld ? 'Your touchpad has no gestures of its own, so Fusion Panel adds them' : '',
+        });
+        if (isOld) {
+            group.add(this._switchRow(settings, 'touchpad-swipes', 'Three-Finger Swipes',
+                'Up for the overview, up again for all apps, down to go back'));
+        }
+        group.add(this._comboRow(settings, 'swipe-sideways', 'Swipe Left or Right',
+            'Apps are in the order of the dock',
+            [['APPS', 'Next app'], ['WORKSPACES', 'Next workspace']]));
+        if (access === 'denied') {
+            let row = new Adw.ActionRow({
+                title: 'Permission Needed',
+                subtitle: 'Linux keeps the touchpad to itself until you allow it. Asks for your password, once',
+            });
+            let button = new Gtk.Button({
+                label: 'Allow', valign: Gtk.Align.CENTER, css_classes: ['suggested-action'],
+            });
+            button.connect('clicked', () => {
+                button.sensitive = false;
+                let process = Gio.Subprocess.new(
+                    ['pkexec', 'sh', `${this.path}/tools/allow-touchpad.sh`], Gio.SubprocessFlags.NONE);
+                process.wait_async(null, () => {
+                    if (this._output(['python3', script, '--check']) !== 'ok') {
+                        button.sensitive = true;
+                        return;
+                    }
+                    group.remove(row);
+                    // Starts them again, now with permission
+                    settings.set_boolean('touchpad-swipes', false);
+                    settings.set_boolean('touchpad-swipes', true);
+                });
+            });
+            row.add_suffix(button);
+            group.add(row);
+        }
+        page.add(group);
+    }
+
+    _output(command) {
+        try {
+            let process = Gio.Subprocess.new(command, Gio.SubprocessFlags.STDOUT_PIPE);
+            return process.communicate_utf8(null, null)[1].trim();
+        } catch (e) {
+            return '';
+        }
     }
 
     // ==========================================

@@ -70,6 +70,8 @@ fusion-panel@kushalshah0/
 │   ├── systemIndicators.js    # System tray reparenting
 │   ├── notificationCenter.js  # macOS-style notification centre (dock layout)
 │   ├── controlCenter.js       # macOS-style control centre (dock layout)
+│   ├── appSwipes.js           # Three fingers sideways slide to the next app
+│   ├── overviewRoom.js        # Keeps the overview clear of the bar and dock
 │   ├── macSwitch.js           # On/off switch with a sliding knob
 │   ├── statusIcons.js         # Status icons in the top bar: which show, order, highlight
 │   ├── minimizeEffect.js      # Minimising into the app's dock icon
@@ -89,6 +91,8 @@ fusion-panel@kushalshah0/
 │   ├── shakeDetector.js       # Recognises a shake
 │   ├── big-pointer.py         # Enlarges the real pointer (X11, needs python3)
 │   ├── overlayPointer.js      # Draws a big pointer (Wayland)
+│   ├── touchpadSwipes.js      # Three-finger swipes for touchpads without gestures
+│   ├── touchpad-swipes.py     # Reads such a touchpad
 │   └── cursorThemes.js        # Finds and reads cursor themes (settings page)
 ├── cursors/                    # Fusion pointers, built by tools/build-cursors.py
 ├── blur/
@@ -116,6 +120,7 @@ fusion-panel@kushalshah0/
 - **Notification centre** (dock layout): the clock slides in a macOS-style column from the right, notifications on top and the calendar, events and weather below; new notifications slide in at the top right
 - **Control centre** (dock layout): the status icons open GNOME's system menu as macOS-style cards: connections in one card, Do Not Disturb, thick Display and Sound sliders and what is playing. Click a round icon to switch something, its name to see the details
 - **Status icons** (dock layout): Wi-Fi, Bluetooth and VPN stay in the top bar even when not connected, each icon with its own highlight and menu. In the menu, a switch beside the name turns Wi-Fi, Bluetooth, the VPN or the sound on and off. A moon shows while Do Not Disturb is on. Show or hide them, the battery, sound, Spotlight and all other icons under Dock → Show in Top Bar
+- **Three-finger swipes**: up for the overview, up again for the apps, down to go back, left and right to slide to the next app in the order of the dock (or the next workspace), also on older touchpads that get no gestures from Linux. Those need permission once: Behavior → Touchpad → Allow
 - With a menu open the window in use stays active, as on a Mac: no grey title bar, no flicker between menus
 - Right-click an empty spot on the panel, dock or top bar to switch layouts, toggle auto-hide or open the settings
 - Presets in the settings: macOS Dock, Floating Panel, Desktop Panel, Centred Taskbar

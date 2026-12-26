@@ -320,6 +320,54 @@
         await check('Also while icons grow', gapBelow() === gap, `${gapBelow()} of ${gap}px`);
         await away();
 
+        await step('Swiping three fingers up and down on an older touchpad');
+        let swipes = Main.extensionManager.lookup('fusion-panel@kushalshah0').stateObj._swipes;
+        swipes._stop(); // the real touchpad must not join in
+        let swipe = async (dx, dy) => {
+            swipes._swipe('begin', 0, 0);
+            for (let i = 0; i < 20; i++) {
+                swipes._swipe('move', dx / 20, dy / 20);
+                await sleep(12);
+            }
+            swipes._swipe('end', 0, 0);
+            await sleep(700);
+        };
+        let onwards = new Gio.Settings({ schema_id: 'org.gnome.desktop.peripherals.touchpad' })
+            .get_boolean('natural-scroll') ? -240 : 240;
+        await swipe(0, onwards);
+        await check('Up opens the overview', Main.overview.visible);
+        let searchTop = Main.overview._overview.controls._searchEntry.get_transformed_position()[1];
+        await check('The top bar leaves the search entry free',
+            searchTop >= pm()._topBar.actor.height, `${Math.round(searchTop)}px`);
+        let layout = Main.overview._overview.controls.layout_manager;
+        let desktopBox = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+        let closed = layout._cachedWorkspaceBoxes.get(0), open = layout._cachedWorkspaceBoxes.get(1);
+        await check('Windows go back to their real place, not between the bar and the dock',
+            closed.get_height() === desktopBox.height && closed.y1 === desktopBox.y - monitor.y,
+            `${closed.get_height()} of ${desktopBox.height}px`);
+        await check('The open overview ends above the dock',
+            open.y2 <= monitor.height - dock().height, `${open.y2}px`);
+        await shot('overview');
+        await swipe(0, -onwards);
+        await check('Down closes it', await until(() => !Main.overview.visible, 1500));
+
+        await step('Swiping three fingers sideways: the next app and back');
+        let inOrder = buttons().flatMap(b => b.cycleWindows).filter(w => !w.minimized);
+        Main.activateWindow(inOrder[0]);
+        await sleep(400);
+        await swipe(onwards, 0);
+        await check('The next app in the dock is in front',
+            await until(() => global.display.focus_window === inOrder[1], 1500), `${inOrder.length} windows`);
+        await swipe(-onwards, 0);
+        await check('The other way goes back',
+            await until(() => global.display.focus_window === inOrder[0], 1500));
+        await swipe(-onwards, 0);
+        await check('Nothing before the first one', global.display.focus_window === inOrder[0]);
+        await check('Nothing is left over the windows',
+            await until(() => !pm().appSwipes._strip, 1500));
+        swipes._sync();
+        await away();
+
         await step('Hovering Files: name tooltip');
         await hover(button(NAUTILUS), 400);
         await check('Tooltip appears', await until(() => button(NAUTILUS)._tooltip?.visible, 2500));

@@ -104,6 +104,20 @@
       <summary>Show panel when overview is open</summary>
     </key>
 
+    <key name="swipe-sideways" type="s">
+      <choices>
+        <choice value='APPS'/>
+        <choice value='WORKSPACES'/>
+      </choices>
+      <default>'APPS'</default>
+      <summary>What three-finger swipes to the left and right go through</summary>
+    </key>
+
+    <key name="touchpad-swipes" type="b">
+      <default>true</default>
+      <summary>Three-finger swipes on touchpads that have none of their own</summary>
+    </key>
+
     <!-- ===== Appearance ===== -->
     <key name="theme" type="s">
       <choices>

@@ -15,6 +15,8 @@ import { GlassSurface } from '../blur/glass.js';
 import { Dock } from './dock.js';
 import { TopBar } from './topBar.js';
 import { addStrut } from './strut.js';
+import { OverviewRoom } from './overviewRoom.js';
+import { AppSwipes } from './appSwipes.js';
 import { MinimizeEffect } from './minimizeEffect.js';
 import { Spotlight } from './spotlight.js';
 import { currentTheme, trackTheme } from '../utils/theme.js';
@@ -390,6 +392,8 @@ export class PanelManager {
 
         this._hotkeys = new AppHotkeys(() => this._primaryPanel()?.appButtons ?? []);
         this._showDesktop = new ShowDesktopCorner(this._desktopToggle);
+        this.appSwipes = new AppSwipes(this._settings, this._shared.getAppButtons);
+        this.appSwipes.enable();
         this._syncExtras();
 
         Main.wm.addKeybinding(AUTO_HIDE_SHORTCUT, this._settings.gsettings,
@@ -434,6 +438,8 @@ export class PanelManager {
         if (dockMode && this._panels.length) {
             this._minimizeEffect = new MinimizeEffect(this._panels, this._desktopToggle);
             this._minimizeEffect.enable();
+            this._overviewRoom = new OverviewRoom(this._settings, () => this._panels[0].height);
+            this._overviewRoom.enable();
         }
     }
 
@@ -461,6 +467,8 @@ export class PanelManager {
     _destroyPanels() {
         this._minimizeEffect?.disable();
         this._minimizeEffect = null;
+        this._overviewRoom?.disable();
+        this._overviewRoom = null;
 
         this._panels.forEach(p => p.disable());
         this._panels = [];
@@ -507,6 +515,8 @@ export class PanelManager {
         this._hotkeys = null;
         this._showDesktop?.disable();
         this._showDesktop = null;
+        this.appSwipes?.disable();
+        this.appSwipes = null;
         this._desktopToggle?.destroy();
         this._desktopToggle = null;
 
