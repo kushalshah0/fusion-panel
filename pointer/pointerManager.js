@@ -79,19 +79,21 @@ export class PointerManager {
     }
 
     _restore() {
+        // Nothing of ours in use here. The link may be another session's: a test shell
+        // with the pointer off must not take it from the desktop
         let saved = this._settings.get('pointer-saved');
-        if (saved) {
-            let { theme, size } = JSON.parse(saved);
-            if (theme === null)
-                this._interface.reset('cursor-theme');
-            else
-                this._interface.set_string('cursor-theme', theme);
-            if (size === null)
-                this._interface.reset('cursor-size');
-            else
-                this._interface.set_int('cursor-size', size);
-            this._settings.set('pointer-saved', '');
-        }
+        if (!saved)
+            return;
+        let { theme, size } = JSON.parse(saved);
+        if (theme === null)
+            this._interface.reset('cursor-theme');
+        else
+            this._interface.set_string('cursor-theme', theme);
+        if (size === null)
+            this._interface.reset('cursor-size');
+        else
+            this._interface.set_int('cursor-size', size);
+        this._settings.set('pointer-saved', '');
 
         for (let name of OWN_THEMES) {
             if (this._isOurLink(name))
