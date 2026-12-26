@@ -1,25 +1,32 @@
 import Clutter from 'gi://Clutter';
-import Graphene from 'gi://Graphene';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { ControlsState } from 'resource:///org/gnome/shell/ui/overviewControls.js';
 import { WindowPreview } from 'resource:///org/gnome/shell/ui/windowPreview.js';
 
-// GNOME hangs the name of a window below its app icon, where the windows near the dock
-// have no room for it: it goes right above the icon. Returns a function that undoes this
-const ICON_ABOVE_EDGE = 45, NAME_GAP = 6;
-function keepNamesOnWindows() {
+// How much higher the windows are, for the names below them
+const RAISE = 20;
+// Of the app icon below the edge of its window, and between that and the name
+const BELOW_EDGE = 19, NAME_GAP = 6;
+// Windows grow a little under the pointer
+const GROWTH = 5;
+const DOCK_GAP = 4;
+
+// The name of a window is below its app icon. Where the dock is in the way it goes up
+// as far as needed. Returns a function that undoes this
+function keepNamesOffDock(getDockTop) {
     let { showOverlay } = WindowPreview.prototype;
     WindowPreview.prototype.showOverlay = function (...args) {
-        let constraints = this._title?.get_constraints() ?? [];
-        let offset = constraints.find(c =>
+        let offset = this._title?.get_constraints().find(c =>
             c instanceof Clutter.BindConstraint && c.coordinate === Clutter.BindCoordinate.Y);
-        let align = constraints.find(c =>
-            c instanceof Clutter.AlignConstraint && c.align_axis === Clutter.AlignAxis.Y_AXIS);
-        if (offset && align) {
+        if (offset) {
             let { scaleFactor } = St.ThemeContext.get_for_stage(global.stage);
-            offset.offset = -scaleFactor * (ICON_ABOVE_EDGE + NAME_GAP);
-            align.pivot_point = new Graphene.Point({ x: -1, y: 1 });
+            let below = scaleFactor * (BELOW_EDGE + NAME_GAP);
+            let [, y] = this.window_container.get_transformed_position();
+            let bottom = y + this.window_container.height + below +
+                this._title.get_preferred_height(-1)[1] + scaleFactor * (GROWTH + DOCK_GAP);
+            offset.offset = below - Math.max(0, bottom - getDockTop());
+            this.set_child_above_sibling(this._title, this._icon);
         }
         return showOverlay.apply(this, args);
     };
@@ -43,7 +50,7 @@ export class OverviewRoom {
         if (!layout?._workAreaBox)
             return;
         this._layout = layout;
-        this._undoNames = keepNamesOnWindows();
+        this._undoNames = keepNamesOffDock(() => this._dockTop());
         let {
             _updateWorkAreaBox: update,
             _computeWorkspacesBoxForState: windowsBox,
@@ -61,10 +68,15 @@ export class OverviewRoom {
                 box.y1 = Math.max(box.y1, this._settings.get('topbar-height'));
         };
         // GNOME's own dash is hidden, but would still get its height: 0 instead
-        layout._computeWorkspacesBoxForState = (state, box, searchHeight, dashHeight, ...sizes) =>
-            state === ControlsState.HIDDEN
-                ? desktop.copy()
-                : windowsBox.call(layout, state, this._aboveDock(box), searchHeight, 0, ...sizes);
+        layout._computeWorkspacesBoxForState = (state, box, searchHeight, dashHeight, thumbnailsHeight) => {
+            if (state === ControlsState.HIDDEN)
+                return desktop.copy();
+            let windows = windowsBox.call(layout, state, this._aboveDock(box), searchHeight, 0, thumbnailsHeight);
+            // Not over the small workspaces, when those are there
+            if (state === ControlsState.WINDOW_PICKER && this._isShown() && !thumbnailsHeight)
+                windows.set_origin(windows.x1, windows.y1 - RAISE);
+            return windows;
+        };
         layout._getAppDisplayBoxForState = (state, box, searchHeight, dashHeight, ...sizes) =>
             appsBox.call(layout, state,
                 state === ControlsState.APP_GRID ? this._aboveDock(box) : box, searchHeight, 0, ...sizes);
@@ -80,8 +92,13 @@ export class OverviewRoom {
     _aboveDock(box) {
         let above = box.copy();
         if (this._isShown())
-            above.y2 = Math.min(box.y2, Main.layoutManager.primaryMonitor.height - this._getDockHeight());
+            above.y2 = Math.min(box.y2, this._dockTop());
         return above;
+    }
+
+    _dockTop() {
+        let { height } = Main.layoutManager.primaryMonitor;
+        return this._isShown() ? height - this._getDockHeight() : height;
     }
 
     _refresh() {
