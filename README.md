@@ -4,6 +4,16 @@ A Mac-style desktop for GNOME Shell in one extension: a top bar and a magnifying
 
 Everything can be turned off, and turning the extension off brings back GNOME's own look.
 
+![The dock with an icon growing under the pointer, and the top bar](docs/dock.png)
+
+| Control Centre | Spotlight |
+|---|---|
+| ![The Control Centre open from the top bar](docs/control-centre.png) | ![Spotlight searching for "calc"](docs/spotlight.png) |
+
+The desktop panel, in its dash-to-panel look:
+
+![One taskbar with apps, tray and clock at the bottom of the screen](docs/panel.png)
+
 - [Features](#features)
 - [Installation](#installation)
 - [Settings](#settings)
@@ -274,7 +284,7 @@ To see the log:
 journalctl -f -o cat /usr/bin/gnome-shell | grep "Fusion Panel"
 ```
 
-To make the zip for a release, without the tests and tools:
+To make the zip for a release, without the tests, tools and pictures:
 
 ```bash
 git archive --format=zip -o fusion-panel@kushalshah0.zip HEAD
@@ -345,6 +355,7 @@ fusion-panel@kushalshah0/
 │   └── cursorThemes.js           # Finds and reads cursor themes (settings page)
 ├── cursors/                      # Fusion pointers, built by tools/build-cursors.py
 ├── tools/                        # Builds the pointers
+├── docs/                          # Pictures for this page
 ├── tests/                        # Automated test on a separate desktop
 ├── blur/
 │   ├── glass.js                  # Glass surface: live/static blur, tint, border
