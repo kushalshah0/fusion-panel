@@ -9,6 +9,7 @@ import { createTrashItem, createFolderStackItem } from './dockExtras.js';
 import { Magnifier } from './magnifier.js';
 import { AutoHideManager } from './autoHide.js';
 import { attachLayoutMenu } from './layoutMenu.js';
+import { attachPanelScroll } from './scrollActions.js';
 import { GlassSurface } from '../blur/glass.js';
 import { trackTheme } from '../utils/theme.js';
 
@@ -105,6 +106,10 @@ export class Dock {
         return this._zone;
     }
 
+    get monitor() {
+        return this._monitor;
+    }
+
     get iconSize() {
         return this._iconSize;
     }
@@ -120,7 +125,7 @@ export class Dock {
 
         this._iconSize = this._settings.get('dock-icon-size');
         this._maxScale = Math.max(this._settings.get('dock-magnification'), 1);
-        let margin = this._settings.get('dock-margin');
+        this._margin = this._settings.get('dock-margin');
 
         this._zone = new St.Widget({
             name: `fusionDock-${this._monitorIndex}`,
@@ -129,6 +134,8 @@ export class Dock {
             reactive: true,
             track_hover: true,
         });
+        // Not a margin on the dock itself: the theme takes those away again
+        this._zone.set_style(`padding-bottom: ${this._margin}px;`);
         trackTheme(this._zone);
 
         this._glass = new GlassSurface(this._settings, {
@@ -138,7 +145,8 @@ export class Dock {
         this._glass.actor.set({
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.END,
-            margin_bottom: margin,
+            // Without it the layout centres the dock while there is room above it
+            y_expand: true,
         });
         this._updateRadius();
         this._zone.add_child(this._glass.actor);
@@ -205,12 +213,14 @@ export class Dock {
             getItems: () => this.magnifiableItems,
             getCenterX: () => this._monitor.x + this._monitor.width / 2,
             maxScale: this._maxScale,
+            onApply: () => this._glass.followChange(),
         });
 
         // === Placement ===
         Main.layoutManager.addChrome(this._zone, {
             affectsStruts: false,
-            trackFullscreen: true,
+            // Shown and hidden by AutoHideManager, in fullscreen too
+            trackFullscreen: false,
         });
         this._glass.trackActor(this._zone);
 
@@ -228,9 +238,10 @@ export class Dock {
 
         // === Auto-hide ===
         this._autoHide = new AutoHideManager(
-            this._zone, null, this._settings, new DockAnimator(this._settings),
-            this._monitorIndex, { position: 'BOTTOM' });
-        this._autoHide.setPopupCheck(() => this._previewManager?.isOpen);
+            this._zone, this._settings, new DockAnimator(this._settings),
+            { monitor, position: 'BOTTOM', getRect: () => this._restRect() });
+        this._autoHide.setHoldCheck(() =>
+            this._previewManager?.isOpen || this._taskbar?.dragging);
         this._autoHide.enable();
 
         this._zone.add_constraint(new DockPlacement(monitor));
@@ -241,6 +252,8 @@ export class Dock {
             settings: this._settings,
             openPrefs: this._shared.openPrefs,
         });
+
+        attachPanelScroll(this._zone, this._settings, () => this.appButtons);
 
         // Entrance
         this._zone.translation_y = 200;
@@ -280,6 +293,16 @@ export class Dock {
         this.onItemsChanged();
     }
 
+    // Where an icon is, in screen pixels; at the screen edge while the dock is hidden
+    placeOf(item) {
+        let m = this._monitor;
+        let [x, y] = item.get_transformed_position();
+        let width = Math.max(item.width, 1);
+        if (!Number.isFinite(x))
+            x = m.x + (m.width - width) / 2;
+        return { x, width, y: this._zone.visible ? y + item.height / 2 : m.y + m.height };
+    }
+
     onItemsChanged() {
         this._magnifier?.invalidate();
     }
@@ -310,7 +333,19 @@ export class Dock {
 
     _restHeight() {
         let [, natHeight] = this._glass.actor.get_preferred_height(-1);
-        return natHeight + this._glass.actor.margin_bottom;
+        return natHeight + this._margin;
+    }
+
+    // From the edge of the screen, with the icons at their normal size
+    get height() {
+        return this._restHeight();
+    }
+
+    // Where the dock sits when shown, without magnification headroom
+    _restRect() {
+        let m = this._monitor;
+        let width = this._glass.actor.width, height = this._restHeight();
+        return { x: m.x + (m.width - width) / 2, y: m.y + m.height - height, width, height };
     }
 
     // Reserve space so maximized windows stop above the dock

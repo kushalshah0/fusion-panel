@@ -228,7 +228,6 @@ export class MediaIndicator {
 
         this.actor = new St.Button({
             style_class: 'fusion-topbar-button fusion-topbar-media',
-            y_align: Clutter.ActorAlign.CENTER,
             visible: false,
         });
         let box = new St.BoxLayout({ style_class: 'fusion-topbar-media-box' });
@@ -243,6 +242,7 @@ export class MediaIndicator {
         this.actor.set_child(box);
 
         this._menu = new MediaMenu(this);
+        this._menu.menu.connect('open-state-changed', (menu, open) => (this.actor.checked = open));
         this.actor.connect('clicked', () => {
             if (this.player)
                 this._menu.popup();
@@ -294,6 +294,7 @@ export class MediaIndicator {
         if (!this.actor)
             return;
 
+        this.onChange?.();
         let player = this.player;
         this.actor.visible = !!player;
         if (!player) {

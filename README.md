@@ -68,6 +68,7 @@ fusion-panel@kushalshah0/
 │   ├── magnifier.js           # Dock magnification
 │   ├── taskbar.js             # App icons, favorites, running apps, DnD, badges
 │   ├── systemIndicators.js    # System tray reparenting
+│   ├── strut.js               # Space kept free of maximized windows
 │   ├── workspaceIndicator.js  # Workspace dots/numbers
 │   ├── windowPreview.js       # Thumbnail previews on hover
 │   ├── contextMenu.js         # Right-click menus on app icons
@@ -77,6 +78,7 @@ fusion-panel@kushalshah0/
 │   └── autoHide.js            # Auto-hide logic
 ├── blur/
 │   ├── glass.js               # Glass surface: live/static blur, tint, border
+│   ├── wholeRedraw.js         # Keeps live blur free of faint boxes
 │   └── roundedCorners.js      # GLSL rounded-corner mask for static blur
 ├── animations/
 │   └── animator.js           # Animation effects (show/hide, transitions)
@@ -91,9 +93,9 @@ fusion-panel@kushalshah0/
 
 ### Two Layouts, Switchable
 
-- **Dock**: macOS-style top bar (app menu, now playing, status, clock) and a floating, magnifying glass dock with stacks and Trash
+- **Dock**: macOS-style top bar (app menu, now playing, status icons, clock; hides along with the dock when auto-hide is on) and a floating, magnifying glass dock with stacks and Trash
 - **Desktop panel**: Windows / dash-to-panel style taskbar: start button, apps (left or centred), tray and status icons, a two-line clock that opens the calendar and notifications, and a show desktop button at the end
-- **Dash-to-panel style** (Desktop panel → Style): GNOME's own tray, clock and workspace dots, full-height app tiles with a focus highlight, running dots and a bar on the panel edge for the focused app. It matches dash-to-panel's look, measured side by side
+- **Dash-to-panel style** (Desktop panel → Style): GNOME's own tray, clock and workspace dots, full-height app tiles with a focus highlight, a dot per window (up to four) and a bar on the panel edge for the focused app. It matches dash-to-panel's look, measured side by side
 - Right-click an empty spot on the panel, dock or top bar to switch layouts, toggle auto-hide or open the settings
 - Presets in the settings: macOS Dock, Floating Panel, Desktop Panel, Centred Taskbar
 
@@ -111,7 +113,8 @@ fusion-panel@kushalshah0/
 - **Margin**: Create a floating panel effect with side margins
 - **Border Radius**: Round the panel corners (0-30 pixels)
 - **Background Color**: Custom background color with alpha transparency
-- **Auto-Hide**: Automatically hide panel when windows overlap
+- **Auto-Hide**: the panel, or the dock and top bar, slide away and come back when the pointer touches its screen edge. It stays while the pointer, a menu, a preview or a dragged icon needs it, and never pops up while you drag a window (dash-to-panel's rules)
+- **Fullscreen apps**: the dock, panel and top bar make way, with or without auto-hide. Push the pointer against the edge to bring them back, as on macOS
 
 ### Blur Effects
 
@@ -124,20 +127,19 @@ fusion-panel@kushalshah0/
 - Display favorite apps (pinned in GNOME)
 - Show running applications
 - Running indicator dots (white for running, blue for focused)
-- Three click actions:
+- Click actions:
   - **TOGGLE**: Focus window or minimize if focused
   - **CYCLE**: Cycle through windows
+  - **CYCLE_MIN**: Cycle through the windows once, then minimize them all
+  - **PREVIEW**: Show the window previews
   - **LAUNCH**: Always launch new window
+- Shift+click minimizes all windows of an app; middle-click opens a new window
 - Icon size adjustment (16-64 pixels)
 - Workspace isolation option
 - **Drag and Drop**: Reorder app icons by dragging
-- **Window Previews**: Thumbnail previews on hover
+- **Window Previews**: Thumbnail previews on hover; middle-click closes a window, and resting on one peeks at it
 - **Context Menu**: Right-click for app options
 - **Notification Badges**: Show unread counts
-
-### Clock
-
-Uses GNOME's own clock and calendar menu (format follows GNOME's Date & Time settings).
 
 ### Workspace Indicator
 
@@ -148,6 +150,7 @@ Uses GNOME's own clock and calendar menu (format follows GNOME's Date & Time set
 ### System Indicators
 
 - Network, Bluetooth, Volume, Power indicators
+- Indicators from other extensions (network speed, app tray icons…), whenever they appear
 - Quick Settings menu (GNOME 45+)
 - Aggregate menu (GNOME 44 and below)
 
@@ -175,8 +178,8 @@ and export/import/reset of all settings.
 | `panel-clock-stacked` | boolean | true | Date under the time (panels 34 px and taller) |
 | `panel-show-desktop-button` | boolean | true | Show desktop button at the end of the panel |
 | `panel-style` | string | FUSION | Desktop panel look: FUSION (glass) or DESKTOP (dash-to-panel) |
-| `panel-hover-radius` | int | 8 | Dash-to-panel style: highlight corner radius (0-19) |
-| `panel-hover-inset` | int | 0 | Dash-to-panel style: space above and below highlights (0-10) |
+| `panel-hover-radius` | int | 8 | Dash-to-panel style: app highlight corner radius (0-19) |
+| `panel-hover-inset` | int | 0 | Dash-to-panel style: space above and below app highlights (0-10) |
 | `dock-icon-size` | int | 48 | Dock icon size |
 | `dock-magnification` | double | 1.6 | Magnification under the pointer (1.0 = off) |
 | `dock-margin` | int | 8 | Gap between dock and screen edge |
@@ -197,7 +200,7 @@ and export/import/reset of all settings.
 | `blur-brightness` | double | 0.85 | Blur brightness |
 | `multi-monitor` | boolean | true | Show panel on all monitors |
 | `auto-hide` | boolean | false | Auto-hide panel |
-| `auto-hide-timeout` | int | 300 | Delay before hiding (ms) |
+| `auto-hide-delay` | int | 1000 | Delay before hiding (ms) |
 | `show-on-all-workspaces` | boolean | false | Show panel on all workspaces |
 | `icon-size` | int | 32 | App icon size |
 | `show-favorites` | boolean | true | Show favorite apps |
@@ -207,6 +210,13 @@ and export/import/reset of all settings.
 | `click-action` | string | "TOGGLE" | App icon click behavior |
 | `show-window-previews` | boolean | true | Show window thumbnails |
 | `preview-delay` | int | 300 | Delay before showing preview (ms) |
+| `preview-peek` | boolean | true | Hovering a preview shows the window in place and fades the others |
+| `scroll-panel-action` | string | "WINDOWS" | Scroll on the panel, dock or top bar: WINDOWS, WORKSPACE, VOLUME or NONE |
+| `indicator-icon-color` | boolean | true | Running indicators take the app icon's colour |
+| `dynamic-opacity` | boolean | true | Panel and top bar get more solid while a window is next to them |
+| `auto-hide-mode` | string | "ALWAYS" | ALWAYS, or WINDOWS to hide only while a window overlaps |
+| `toggle-auto-hide-shortcut` | strings | Super+I | Turns auto-hide on or off |
+| `login-to-desktop` | boolean | true | Skip the overview after login |
 | `enable-drag-drop` | boolean | true | Enable drag and drop |
 | `enable-badges` | boolean | true | Show notification badges |
 | `show-workspace-indicator` | boolean | true | Show workspace dots |
@@ -275,7 +285,7 @@ Enable debugging in extension.js by adding more log statements.
 ### Testing
 
 `tests/visual-test.sh` runs a headless GNOME Shell and plays through every
-feature with a virtual pointer and keyboard (46 checks), with a live viewer
+feature with a virtual pointer and keyboard (49 checks), with a live viewer
 window. Settings stay in memory, so your desktop and dconf are untouched.
 Screenshots and a video of the run end up in `/tmp/fusion-visual`.
 

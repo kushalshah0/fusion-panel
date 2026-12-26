@@ -1,3 +1,4 @@
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { PanelManager } from './panel/panelManager.js';
 import { SettingsManager } from './utils/settings.js';
@@ -18,6 +19,7 @@ export default class FusionPanelExtension extends Extension {
             this._settings = new SettingsManager(this.dir);
             initTheme(this._settings);
             this._warnAboutConflicts();
+            this._skipOverviewAtLogin();
 
             this._panelManager = new PanelManager(this._settings, this);
             this._panelManager.enable();
@@ -27,6 +29,26 @@ export default class FusionPanelExtension extends Extension {
             log(`[Fusion Panel] Error enabling: ${e.message}`);
             log(e.stack);
         }
+    }
+
+    // Log in to the desktop, like macOS, instead of the overview
+    _skipOverviewAtLogin() {
+        if (!Main.layoutManager._startingUp || !this._settings.get('login-to-desktop'))
+            return;
+
+        this._hadOverview = Main.sessionMode.hasOverview;
+        Main.sessionMode.hasOverview = false;
+        this._startupId = Main.layoutManager.connect('startup-complete',
+            () => this._restoreOverview());
+    }
+
+    // Also on disable: GNOME may turn extensions off and on again during startup
+    _restoreOverview() {
+        if (!this._startupId)
+            return;
+        Main.layoutManager.disconnect(this._startupId);
+        this._startupId = 0;
+        Main.sessionMode.hasOverview = this._hadOverview;
     }
 
     _warnAboutConflicts() {
@@ -40,6 +62,7 @@ export default class FusionPanelExtension extends Extension {
         log('[Fusion Panel] Disabling...');
 
         try {
+            this._restoreOverview();
             this._panelManager?.disable();
             this._panelManager = null;
 

@@ -117,6 +117,22 @@
             bw < monitor.width * 0.8 && Math.abs(bx + bw / 2 - monitor.width / 2) < 3,
             `${Math.round(bw)}x${Math.round(bh)}px`);
         await check('Top bar is shown', !!pm()._topBar);
+        let barIcons = [];
+        let collect = actor => {
+            if (!actor.mapped)
+                return;
+            if (actor.has_style_class_name?.('system-status-icon')) {
+                // The picture itself, without the room around it
+                let { x1, x2 } = actor.get_theme_node().get_content_box(actor.get_allocation_box());
+                barIcons.push([actor.get_transformed_position()[0] + x1, x2 - x1]);
+            }
+            actor.get_children().forEach(collect);
+        };
+        collect(pm()._topBar._systemIndicators.actor);
+        barIcons.sort((a, b) => a[0] - b[0]);
+        let barGaps = barIcons.slice(1).map(([x], i) => Math.round(x - barIcons[i][0] - barIcons[i][1]));
+        await check('Top bar icons are evenly spaced', barGaps.length > 1 &&
+            barGaps.every(gap => gap === 16), barGaps.join(' '));
         await shot('dock');
 
         // ---------- Launching ----------
@@ -147,6 +163,39 @@
         await sleep(700);
         await check('Icons settle back after leaving', buttons().every(b => b._scale < 1.01));
 
+        await step('Sweeping across the dock: icons glide');
+        let row = dock().magnifiableItems;
+        let centres = () => row.map(i => {
+            let [x] = i.icon.get_transformed_position();
+            return x + i.icon.get_transformed_size()[0] / 2;
+        });
+        let [rowX] = row[0].get_transformed_position();
+        let [endX, endY] = row.at(-1).get_transformed_position();
+        await move(rowX + 10, endY + 25, 200);
+        await sleep(300);
+        let last = centres(), biggest = 0;
+        for (let x = rowX + 10; x < endX + 20; x += 3) {
+            ptr.notify_absolute_motion(now(), x, endY + 25);
+            await sleep(30);
+            let current = centres();
+            current.forEach((c, i) => (biggest = Math.max(biggest, Math.abs(c - last[i]))));
+            last = current;
+        }
+        await check('No icon jumps, separators included', biggest < 6, `largest step ${biggest.toFixed(1)}px`);
+        pos = [endX + 20, endY + 25];
+        await away();
+
+        await step('Gap below the dock');
+        let gapBelow = () => {
+            let [, y] = dock()._glass.actor.get_transformed_position();
+            return Math.round(monitor.y + monitor.height - y - dock()._glass.actor.height);
+        };
+        let gap = pm()._settings.get('dock-margin');
+        await check('As set', await until(() => gapBelow() === gap, 1500), `${gapBelow()} of ${gap}px`);
+        await hover(buttons()[0], 500);
+        await check('Also while icons grow', gapBelow() === gap, `${gapBelow()} of ${gap}px`);
+        await away();
+
         await step('Hovering Files: name tooltip');
         await hover(button(NAUTILUS), 400);
         await check('Tooltip appears', await until(() => button(NAUTILUS)._tooltip?.visible, 2500));
@@ -157,6 +206,11 @@
         await check('Window preview appears',
             await until(() => pm()._previewManager?._previewPopup?.visible, 2500));
         await shot('preview');
+        let popup = pm()._previewManager._previewPopup;
+        let hovered = buttons().find(b => b.hover)?._icon;
+        let clearance = Math.round((hovered?.get_transformed_position()[1] ?? NaN) -
+            (popup?.get_transformed_position()[1] ?? NaN) - (popup?.height ?? NaN));
+        await check('Preview stays clear of the magnified icon', clearance >= 6, `${clearance}px`);
         await away();
         await sleep(600);
 
@@ -173,6 +227,21 @@
         await click();
         await check('Clicking again restores and focuses it',
             await until(() => !editorWin.minimized && global.display.focus_window === editorWin, 2000));
+
+        await step('Pushing against the edges of a fullscreen app');
+        editorWin.make_fullscreen();
+        let zone = dock().actor;
+        await check('Fullscreen hides the dock', await until(() => !zone.visible, 3000));
+        await move(monitor.width / 2, monitor.height - 1, 400);
+        await check('The bottom edge brings it back', await until(() => zone.visible, 2000));
+        await shot('fullscreen-dock');
+        await away();
+        await move(monitor.width / 2, 0, 400);
+        await check('The top edge brings the top bar back', await until(() => pm()._topBar.actor.visible, 2000));
+        await away();
+        editorWin.unmake_fullscreen();
+        await until(() => zone.visible, 3000);
+        await sleep(600);
 
         // ---------- Menus ----------
         await step('Right-clicking Calculator: app menu');
@@ -328,10 +397,12 @@
         let dateMenu = Main.panel.statusArea.dateMenu;
         await hover(dateMenu, 500);
         await click();
-        await check('Notification centre opens above the panel', await until(() => {
-            let [, y] = dateMenu.menu.actor.get_transformed_position();
-            return dateMenu.menu.isOpen && y + dateMenu.menu.actor.height <= desk().getPanelActor().y + 2;
-        }, 2000));
+        let menuGap = menu => {
+            let box = menu._boxPointer.bin.get_first_child();
+            return Math.round(desk().getPanelActor().y - box.get_transformed_position()[1] - box.height);
+        };
+        await check('Notification centre opens 6px above the panel', await until(() =>
+            dateMenu.menu.isOpen && menuGap(dateMenu.menu) === 6, 2000), `${menuGap(dateMenu.menu)}px`);
         await shot('notifications');
         await key(Clutter.KEY_Escape);
         await sleep(300);
@@ -411,6 +482,19 @@
             bar?.width === focusedTile?.width && Math.round(barY + bar.height) === Math.round(tileY + focusedTile.height),
             `bell ${bellSize}px, bar ${bar?.width}/${focusedTile?.width}`);
         await shot('dash-to-panel-style');
+        // Extensions may add their indicator at any time, or take it away
+        let PanelButton = Object.getPrototypeOf(Main.panel.statusArea.quickSettings.constructor);
+        let late = new PanelButton(0, 'Late', true);
+        late.add_child(new St.Label({ text: 'late', y_align: Clutter.ActorAlign.CENTER }));
+        Main.panel.addToStatusArea('fusion-test-late', late);
+        let xOf = actor => actor.get_transformed_position()[0];
+        await until(() => late.mapped && xOf(late) > 0, 2000);
+        await check('An indicator added later shows up in the tray',
+            late.mapped && desk().getPanelActor().contains(late) &&
+            xOf(late) < xOf(Main.panel.statusArea.quickSettings),
+            `mapped ${late.mapped}, at ${xOf(late)}, system menu at ${xOf(Main.panel.statusArea.quickSettings)}`);
+        late.destroy();
+
         // Auto-hide: windows get the whole screen and the panel slides over them
         S.set_boolean('auto-hide', true);
         let fullHeight = () => global.workspace_manager.get_active_workspace()
@@ -430,8 +514,37 @@
         await check('Switching apps keeps the hidden panel hidden',
             normalWins.length > 1 && !desk().getPanelActor().visible, `${normalWins.length} windows`);
 
+        // Hide only while a window is in the way
+        S.set_string('auto-hide-mode', 'WINDOWS');
+        normalWins.forEach(w => w.minimize());
+        let panelUp = () => desk()?.getPanelActor()?.visible;
+        await check('Panel stays while no window overlaps', await until(panelUp, 5000));
+        let overlapWin = normalWins[0];
+        overlapWin.unminimize();
+        Main.activateWindow(overlapWin);
+        await sleep(500);
+        let frame = overlapWin.get_frame_rect();
+        overlapWin.move_frame(false, frame.x, monitor.y + monitor.height - frame.height + 20);
+        await check('Panel hides under an overlapping window', await until(() => !panelUp(), 5000));
+        overlapWin.move_frame(false, frame.x, monitor.y);
+        S.set_string('auto-hide-mode', 'ALWAYS');
         S.set_boolean('auto-hide', false);
         await until(() => !fullHeight(), 4000);
+        await sleep(600);
+
+        await step('Scrolling on the panel goes through the windows');
+        normalWins.forEach(w => w.unminimize());
+        await sleep(500);
+        await move(monitor.width * 0.6, monitor.height - 20, 400);
+        let visited = new Set();
+        for (let i = 0; i < normalWins.length; i++) {
+            ptr.notify_discrete_scroll(now(), Clutter.ScrollDirection.DOWN, Clutter.ScrollSource.WHEEL);
+            await sleep(400);
+            visited.add(global.display.focus_window);
+        }
+        await check('Every window got its turn', visited.size === normalWins.length,
+            `${visited.size}/${normalWins.length}`);
+        await away();
         await sleep(600);
 
         S.set_string('panel-style', 'FUSION');

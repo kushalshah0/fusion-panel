@@ -1,5 +1,6 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
+import { followChange } from '../blur/wholeRedraw.js';
 
 export const AnimationType = {
     NONE: 'NONE',
@@ -14,12 +15,6 @@ export class Animator {
     }
 
     // ---- Helpers ----
-
-    // Store the actor's resting Y once, so rapid show/hide doesn't drift
-    _ensureBaseGeometry(actor) {
-        if (actor._fusionPanelBaseY === undefined)
-            actor._fusionPanelBaseY = actor.y;
-    }
 
     // Always cancel in-flight transitions before starting a new one
     _stopTransitions(actor) {
@@ -106,6 +101,7 @@ export class Animator {
 
     // One macOS-style launch hop: up, then back down. Calls onDone when landed.
     bounceOnce(actor, height, onDone) {
+        followChange(600);
         actor.remove_transition('translation-y');
         actor.ease({
             translation_y: -height,
@@ -189,6 +185,7 @@ export class Animator {
         actor.translation_y = fromTop ? -6 : 6;
         actor.show();
 
+        followChange();
         actor.ease({
             opacity: 255,
             scale_x: 1.0,
@@ -200,6 +197,7 @@ export class Animator {
     }
 
     animatePreviewHide(actor, callback) {
+        followChange();
         actor.remove_all_transitions();
         actor.ease({
             opacity: 0,
@@ -215,21 +213,17 @@ export class Animator {
 
     // ---- Private animation methods ----
 
+    // Slides start from wherever the last one got to, so changing direction
+    // halfway doesn't jump
     _slideIn(actor, position, duration, callback) {
-        this._ensureBaseGeometry(actor);
         this._stopTransitions(actor);
-
-        let targetY = actor._fusionPanelBaseY;
-
-        // Position off-screen before showing
-        actor.y = position === 'BOTTOM'
-            ? targetY + actor.height
-            : targetY - actor.height;
-
-        actor.show();
+        if (!actor.visible) {
+            actor.translation_y = position === 'BOTTOM' ? actor.height : -actor.height;
+            actor.show();
+        }
 
         actor.ease({
-            y: targetY,
+            translation_y: 0,
             duration: duration,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onComplete: () => { if (callback) callback(); },
@@ -237,22 +231,14 @@ export class Animator {
     }
 
     _slideOut(actor, position, duration, callback) {
-        this._ensureBaseGeometry(actor);
         this._stopTransitions(actor);
 
-        let baseY = actor._fusionPanelBaseY;
-        let targetY = position === 'BOTTOM'
-            ? baseY + actor.height
-            : baseY - actor.height;
-
         actor.ease({
-            y: targetY,
+            translation_y: position === 'BOTTOM' ? actor.height : -actor.height,
             duration: duration,
-            mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onComplete: () => {
                 actor.hide();
-                // Reset Y so next slideIn starts from the right place
-                actor.y = baseY;
                 if (callback) callback();
             },
         });
@@ -260,7 +246,8 @@ export class Animator {
 
     _fadeIn(actor, duration, callback) {
         this._stopTransitions(actor);
-        actor.opacity = 0;
+        if (!actor.visible)
+            actor.opacity = 0;
         actor.show();
 
         actor.ease({
@@ -287,9 +274,8 @@ export class Animator {
 
     _scaleIn(actor, duration, callback) {
         this._stopTransitions(actor);
-        actor.scale_x = 0.8;
-        actor.scale_y = 0.8;
-        actor.opacity = 0;
+        if (!actor.visible)
+            actor.set({ scale_x: 0.8, scale_y: 0.8, opacity: 0 });
         actor.show();
 
         actor.ease({

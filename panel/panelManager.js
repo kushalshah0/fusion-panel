@@ -1,26 +1,33 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { Taskbar } from './taskbar.js';
 import { WorkspaceIndicator } from './workspaceIndicator.js';
 import { SystemIndicators } from './systemIndicators.js';
 import { WindowPreviewManager } from './windowPreview.js';
 import { BadgeManager } from './appBadge.js';
-import { AutoHideManager } from './autoHide.js';
+import { AutoHideManager, revealForMenus } from './autoHide.js';
 import { Animator } from '../animations/animator.js';
 import { GlassSurface } from '../blur/glass.js';
 import { Dock } from './dock.js';
 import { TopBar } from './topBar.js';
-import { trackTheme } from '../utils/theme.js';
+import { addStrut } from './strut.js';
+import { currentTheme, trackTheme } from '../utils/theme.js';
 import { AppHotkeys } from './hotkeys.js';
 import { ShowDesktopCorner, DesktopToggle } from './showDesktop.js';
 import { attachLayoutMenu } from './layoutMenu.js';
+import { attachPanelScroll } from './scrollActions.js';
+import { WindowTracker, DYNAMIC_OPACITY_DISTANCE } from './windowTracker.js';
+
+const AUTO_HIDE_SHORTCUT = 'toggle-auto-hide-shortcut';
 
 // Keys that change the structure of the panel and need a full rebuild
 const REBUILD_KEYS = [
     'layout-mode', 'multi-monitor', 'panel-position', 'panel-height', 'panel-margin',
-    'auto-hide', 'show-workspace-indicator',
+    'auto-hide', 'auto-hide-mode', 'dynamic-opacity', 'show-workspace-indicator',
     'dock-icon-size', 'dock-magnification', 'dock-margin', 'dock-show-apps-button',
     'topbar-height', 'topbar-show-media',
     'dock-show-trash', 'dock-show-downloads', 'dock-show-documents',
@@ -101,6 +108,7 @@ class PanelInstance {
             x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.FILL,
             x_expand: true,
+            y_expand: true,
         });
 
         this._centerBox = new St.BoxLayout({
@@ -108,6 +116,7 @@ class PanelInstance {
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.FILL,
             x_expand: true,
+            y_expand: true,
         });
 
         this._rightBox = new St.BoxLayout({
@@ -115,6 +124,7 @@ class PanelInstance {
             x_align: Clutter.ActorAlign.END,
             y_align: Clutter.ActorAlign.FILL,
             x_expand: true,
+            y_expand: true,
         });
 
         // Dash-to-panel style: GNOME's own theme draws the tray, clock and
@@ -166,6 +176,12 @@ class PanelInstance {
             this._leftBox.add_child(this._workspaceIndicator.actor);
         }
 
+        // Buttons extensions add left of or at the centre of GNOME's panel go
+        // before and after the taskbar, like dash-to-panel
+        let extrasBefore = new St.BoxLayout({ y_align: Clutter.ActorAlign.FILL });
+        let extrasAfter = new St.BoxLayout({ y_align: Clutter.ActorAlign.FILL });
+        this._leftBox.add_child(extrasBefore);
+
         // === Taskbar ===
         this._taskbar = new Taskbar(
             this._settings,
@@ -182,6 +198,7 @@ class PanelInstance {
         this._taskbar.actor.y_align = desktopStyle
             ? Clutter.ActorAlign.FILL : Clutter.ActorAlign.CENTER;
         (centered ? this._centerBox : this._leftBox).add_child(this._taskbar.actor);
+        this._leftBox.add_child(extrasAfter);
 
         // === Tray, status, clock and notifications (primary monitor) ===
         if (this._isPrimary) {
@@ -193,13 +210,13 @@ class PanelInstance {
                 clockInCenter: clockCentered && !centered,
                 stackedClock: stacked,
                 nativeStyle: desktopStyle,
-                buttonStyle: desktopStyle ? this._hoverStyle() : null,
                 activitiesTarget: gnomeDots ? this._activitiesBox : null,
+                leftTarget: extrasBefore,
+                centerTarget: extrasAfter,
             });
-            // Dash-to-panel style: tray buttons fill the panel height, like the app tiles
-            let trayAlign = desktopStyle ? Clutter.ActorAlign.FILL : Clutter.ActorAlign.CENTER;
-            this._systemIndicators.centerActor.y_align = trayAlign;
-            this._systemIndicators.actor.y_align = trayAlign;
+            // Full-height buttons: their menus open from the panel's edge
+            this._systemIndicators.centerActor.y_align = Clutter.ActorAlign.FILL;
+            this._systemIndicators.actor.y_align = Clutter.ActorAlign.FILL;
             this._centerBox.add_child(this._systemIndicators.centerActor);
             this._rightBox.add_child(this._systemIndicators.actor);
         }
@@ -223,19 +240,40 @@ class PanelInstance {
             openPrefs: this._shared.openPrefs,
         });
 
+        attachPanelScroll(this._panel, this._settings, () => this.appButtons);
+
         // Reserve screen space unless the panel auto-hides, so maximized
         // windows don't end up underneath it
         Main.layoutManager.addChrome(this._panel, {
-            affectsStruts: !this._settings.get('auto-hide'),
-            trackFullscreen: true,
+            affectsStruts: false,
+            // Shown and hidden by AutoHideManager, in fullscreen too
+            trackFullscreen: false,
         });
         this._glass.trackActor(this._panel);
 
+        let rect = {
+            x: monitor.x + panelMargin, y: yPos,
+            width: monitor.width - panelMargin * 2, height: panelHeight,
+        };
+        if (!this._settings.get('auto-hide'))
+            this._strut = addStrut(this._panel, rect);
+        if (this._settings.get('dynamic-opacity')) {
+            this._tracker = new WindowTracker(() => rect, DYNAMIC_OPACITY_DISTANCE,
+                // GNOME's own tray and clock are white: a solid light panel hides them
+                touching => this._glass.setSolid(
+                    touching && !(desktopStyle && currentTheme() === 'light')));
+            this._tracker.start();
+        }
+
         this._autoHideManager = new AutoHideManager(
-            this._panel, null, this._settings, this._animator, this._monitorIndex
+            this._panel, this._settings, this._animator,
+            { monitor, position: panelPosition, getRect: () => rect }
         );
-        this._autoHideManager.setPopupCheck(() => this._previewManager?.isOpen);
+        this._autoHideManager.setHoldCheck(() =>
+            this._previewManager?.isOpen || this._taskbar?.dragging);
         this._autoHideManager.enable();
+        if (this._systemIndicators)
+            this._undoReveal = revealForMenus(this._autoHideManager);
 
         // Entrance animation
         if (this._animator) {
@@ -252,7 +290,7 @@ class PanelInstance {
         this._glass.setSurfaceStyle(color ? `background-color: ${color};` : '');
     }
 
-    // Highlight shape of app tiles and tray buttons (dash-to-panel style)
+    // Highlight shape of the app tiles (dash-to-panel style)
     _hoverStyle() {
         let inset = this._settings.get('panel-hover-inset');
         return `border-radius: ${this._settings.get('panel-hover-radius')}px; ` +
@@ -275,8 +313,15 @@ class PanelInstance {
         this._detachMenu?.();
         this._detachMenu = null;
 
+        this._tracker?.destroy();
+        this._tracker = null;
+
+        this._undoReveal?.();
+        this._undoReveal = null;
         this._autoHideManager?.disable();
         this._autoHideManager = null;
+        this._strut?.destroy();
+        this._strut = null;
 
         this._workspaceIndicator?.destroy();
         this._workspaceIndicator = null;
@@ -297,7 +342,6 @@ class PanelInstance {
         this._glass = null;
     }
 }
-
 
 // ============================================
 // Main Panel Manager (Multi-Monitor)
@@ -327,6 +371,7 @@ export class PanelManager {
         this._shared = {
             desktopToggle: this._desktopToggle,
             openPrefs: () => this._extension?.openPreferences(),
+            getAppButtons: () => this._primaryPanel()?.appButtons ?? [],
         };
 
         this._buildPanels();
@@ -338,6 +383,11 @@ export class PanelManager {
         this._hotkeys = new AppHotkeys(() => this._primaryPanel()?.appButtons ?? []);
         this._showDesktop = new ShowDesktopCorner(this._desktopToggle);
         this._syncExtras();
+
+        Main.wm.addKeybinding(AUTO_HIDE_SHORTCUT, this._settings.gsettings,
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            () => this._settings.set('auto-hide', !this._settings.get('auto-hide')));
 
         this._settingsSignals = [
             ...this._settings.connectKeys(
@@ -372,6 +422,7 @@ export class PanelManager {
             panel.enable();
             this._panels.push(panel);
         }
+
     }
 
     _primaryPanel() {
@@ -396,6 +447,7 @@ export class PanelManager {
     }
 
     _destroyPanels() {
+
         this._panels.forEach(p => p.disable());
         this._panels = [];
 
@@ -436,6 +488,7 @@ export class PanelManager {
         this._settings.disconnectIds(this._settingsSignals);
         this._settingsSignals = null;
 
+        Main.wm.removeKeybinding(AUTO_HIDE_SHORTCUT);
         this._hotkeys?.disable();
         this._hotkeys = null;
         this._showDesktop?.disable();

@@ -34,7 +34,7 @@ const PRESETS = {
             'panel-border-radius': 0, 'panel-height': 38, 'icon-size': 26,
             'panel-bg-color': 'rgba(19, 19, 19, 0.4)', 'panel-taskbar-position': 'LEFT',
             'panel-clock-position': 'RIGHT', 'panel-clock-stacked': false,
-            'panel-show-start-button': false, 'panel-show-desktop-button': true,
+            'panel-show-start-button': false, 'panel-show-desktop-button': false,
             'panel-style': 'DESKTOP',
         },
     },
@@ -377,7 +377,6 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'Show the focused window title after the app name'));
         topBarGroup.add(this._switchRow(settings, 'topbar-show-media', 'Now Playing',
             'Current track from music and video apps, click for controls'));
-        topBarGroup.add(this._switchRow(settings, 'show-workspace-indicator', 'Workspace Indicator', 'Show workspace dots'));
         page.add(topBarGroup);
 
         return page;
@@ -400,9 +399,9 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'Dash-to-panel uses GNOME\'s own tray, clock and workspace dots with full-height app tiles',
             [['DESKTOP', 'Dash-to-panel'], ['FUSION', 'Fusion glass']]));
         itemsGroup.add(this._intRow(settings, 'panel-hover-radius', 'Highlight Corners',
-            'Corner radius of hover and focus highlights (dash-to-panel style)', 0, 19, 1));
+            'Corner radius of the app highlights (dash-to-panel style)', 0, 19, 1));
         itemsGroup.add(this._intRow(settings, 'panel-hover-inset', 'Highlight Inset',
-            'Space above and below the highlights (dash-to-panel style)', 0, 10, 1));
+            'Space above and below the app highlights (dash-to-panel style)', 0, 10, 1));
         itemsGroup.add(this._switchRow(settings, 'panel-show-start-button', 'Start Button',
             'Opens the app grid'));
         itemsGroup.add(this._comboRow(settings, 'panel-taskbar-position', 'Taskbar', '',
@@ -466,7 +465,9 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         group.add(this._switchRow(settings, 'enable-drag-drop', 'Drag and Drop', 'Reorder icons by dragging'));
         group.add(this._switchRow(settings, 'show-context-menu', 'Right-Click Menu', 'Window list, actions, keep in dock, quit'));
         group.add(this._comboRow(settings, 'click-action', 'Click Action', 'What clicking a running app does',
-            [['TOGGLE', 'Focus or minimize'], ['CYCLE', 'Cycle windows'], ['PREVIEW', 'Show previews'], ['LAUNCH', 'New window']]));
+            [['TOGGLE', 'Focus or minimize'], ['CYCLE', 'Cycle windows'], ['CYCLE_MIN', 'Cycle, then minimize'], ['PREVIEW', 'Show previews'], ['LAUNCH', 'New window']]));
+        group.add(this._switchRow(settings, 'indicator-icon-color', 'Icon-Coloured Indicators',
+            'Running dots take the main colour of the app icon'));
         group.add(this._switchRow(settings, 'show-app-badges', 'Badges', 'Unread counts from apps that report them'));
         group.add(this._switchRow(settings, 'show-app-progress', 'Progress Bars',
             'Download and copy progress from apps that report it'));
@@ -482,6 +483,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         previewGroup.add(this._intRow(settings, 'preview-width', 'Width', 'Thumbnail width', 120, 400, 10));
         previewGroup.add(this._intRow(settings, 'preview-height', 'Height', 'Thumbnail height', 80, 300, 10));
         previewGroup.add(this._intRow(settings, 'preview-delay', 'Delay', 'Milliseconds before showing', 0, 1000, 50));
+        previewGroup.add(this._switchRow(settings, 'preview-peek', 'Peek',
+            'Hovering a preview shows the window in place and fades the others'));
         page.add(previewGroup);
 
         return page;
@@ -498,17 +501,26 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
 
         let autoHideGroup = new Adw.PreferencesGroup({
             title: 'Auto-Hide',
-            description: 'Hide the dock or panel until the pointer reaches the screen edge',
+            description: 'Hide the dock and top bar, or the panel, until the pointer reaches the screen edge',
         });
         autoHideGroup.add(this._switchRow(settings, 'auto-hide', 'Enable Auto-Hide', ''));
+        autoHideGroup.add(this._comboRow(settings, 'auto-hide-mode', 'Hide', '',
+            [['ALWAYS', 'Always'], ['WINDOWS', 'Only when a window overlaps']]));
+        autoHideGroup.add(this._shortcutRow(settings, 'toggle-auto-hide-shortcut',
+            'Turn Auto-Hide On or Off (shortcut, empty = none)'));
         autoHideGroup.add(this._intRow(settings, 'auto-hide-delay', 'Hide Delay', 'Milliseconds before hiding', 200, 5000, 100));
-        autoHideGroup.add(this._intRow(settings, 'pressure-threshold', 'Reveal Pressure', 'Mouse pressure to reveal', 10, 500, 10));
         autoHideGroup.add(this._switchRow(settings, 'show-panel-on-overview', 'Show in Overview', 'Keep visible in Activities'));
         page.add(autoHideGroup);
 
         let desktopGroup = new Adw.PreferencesGroup({ title: 'Desktop' });
         desktopGroup.add(this._switchRow(settings, 'show-desktop-hot-corner', 'Show Desktop Hot Corner',
             'Push the pointer into the bottom-right corner to hide all windows; again to bring them back'));
+        desktopGroup.add(this._comboRow(settings, 'scroll-panel-action', 'Scroll on Panel or Dock', '',
+            [['WINDOWS', 'Cycle windows'], ['WORKSPACE', 'Switch workspace'], ['VOLUME', 'Change volume'], ['NONE', 'Nothing']]));
+        desktopGroup.add(this._switchRow(settings, 'dynamic-opacity', 'Dynamic Opacity',
+            'The panel or top bar gets more solid while a window is next to it'));
+        desktopGroup.add(this._switchRow(settings, 'login-to-desktop', 'Log In to the Desktop',
+            'Skip the overview after login'));
         page.add(desktopGroup);
 
         let animGroup = new Adw.PreferencesGroup({
@@ -698,6 +710,21 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
     _switchRow(settings, key, title, subtitle) {
         let row = new Adw.SwitchRow({ title, subtitle: subtitle || '' });
         settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+        return row;
+    }
+
+    _shortcutRow(settings, key, title) {
+        let row = new Adw.EntryRow({ title, show_apply_button: true });
+        let sync = () => row.set_text(settings.get_strv(key)[0] ?? '');
+        sync();
+        row.connect('apply', () => {
+            let text = row.get_text().trim();
+            if (!text || Gtk.accelerator_parse(text)[0])
+                settings.set_strv(key, text ? [text] : []);
+            else
+                sync();
+        });
+        this._follow(settings, key, row, sync);
         return row;
     }
 

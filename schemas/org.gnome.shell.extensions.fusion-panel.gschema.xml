@@ -104,11 +104,6 @@
       <summary>Show panel when overview is open</summary>
     </key>
 
-    <key name="pressure-threshold" type="i">
-      <default>100</default>
-      <summary>Hot edge pressure threshold to reveal panel</summary>
-    </key>
-
     <!-- ===== Appearance ===== -->
     <key name="theme" type="s">
       <choices>
@@ -321,6 +316,41 @@
     <key name="panel-show-desktop-button" type="b">
       <default>true</default>
       <summary>Show desktop button at the end of the panel</summary>
+    </key>
+
+    <key name="scroll-panel-action" type="s">
+      <default>'WINDOWS'</default>
+      <summary>Scrolling over the panel, dock or top bar: NONE, WINDOWS, WORKSPACE or VOLUME</summary>
+    </key>
+
+    <key name="indicator-icon-color" type="b">
+      <default>true</default>
+      <summary>Running indicators take the app icon's main colour</summary>
+    </key>
+
+    <key name="dynamic-opacity" type="b">
+      <default>true</default>
+      <summary>Make the panel and top bar more solid while a window is next to them</summary>
+    </key>
+
+    <key name="auto-hide-mode" type="s">
+      <default>'ALWAYS'</default>
+      <summary>Auto-hide: ALWAYS, or WINDOWS (only while a window overlaps)</summary>
+    </key>
+
+    <key name="toggle-auto-hide-shortcut" type="as">
+      <default>['&lt;Super&gt;i']</default>
+      <summary>Turn auto-hide on or off</summary>
+    </key>
+
+    <key name="login-to-desktop" type="b">
+      <default>true</default>
+      <summary>Show the desktop instead of the overview after login</summary>
+    </key>
+
+    <key name="preview-peek" type="b">
+      <default>true</default>
+      <summary>Show a window at its real place while its preview is hovered</summary>
     </key>
 
   </schema>

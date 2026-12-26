@@ -9,7 +9,12 @@ import * as AppFavorites from 'resource:///org/gnome/shell/ui/appFavorites.js';
 import { AppContextMenu } from './contextMenu.js';
 import { DragDropManager } from './dragDrop.js';
 import { Tooltip } from './tooltip.js';
+import { scrollStep } from './scrollActions.js';
+import { iconColor } from '../utils/iconColor.js';
 import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
+
+// Running dots per app, as in dash-to-panel
+const MAX_DOTS = 4;
 
 // Hovering a file drag over an icon this long brings the app forward
 const SPRING_LOAD_MS = 700;
@@ -102,13 +107,15 @@ class AppIconButton extends St.Button {
         // Running indicator
         this._indicator = new St.Widget({
             style_class: 'fusion-app-indicator',
-            x_align: Clutter.ActorAlign.CENTER,
+            x_align: this._desktopStyle ? Clutter.ActorAlign.FILL : Clutter.ActorAlign.CENTER,
             y_align: this._desktopStyle ? Clutter.ActorAlign.END : Clutter.ActorAlign.FILL,
             // BinLayout only honours the alignment of expanding children
             x_expand: this._desktopStyle,
             y_expand: this._desktopStyle,
         });
         this._mainBox.add_child(this._indicator);
+        if (this._desktopStyle)
+            this._buildDesktopIndicator();
 
         this.set_child(this._mainBox);
         this.set_style(`margin: 0 ${options.iconMargin ?? settings.get('icon-margin')}px;` +
@@ -188,19 +195,14 @@ class AppIconButton extends St.Button {
     }
 
     // scale: 1 = rest, up to maxScale. Neighbours make room through the margins.
-    setMagnification(scale) {
-        scale = Math.min(Math.max(scale, 1), this._maxScale);
-        // Skip tiny steps, but always land exactly on rest size
-        if (scale === this._scale || (scale !== 1 && Math.abs(scale - this._scale) < 0.001))
-            return;
-
-        this._scale = scale;
-        let visual = scale / this._maxScale;
+    setMagnification(scale, extraWidth = 0, iconShift = 0) {
+        this._scale = Math.min(Math.max(scale, 1), this._maxScale);
+        let visual = this._scale / this._maxScale;
         this._icon.set_scale(visual, visual);
 
-        let extra = Math.round((this._iconSize + 4) * (scale - 1) / 2);
-        this._iconContainer.margin_left = extra;
-        this._iconContainer.margin_right = extra;
+        // Not margins: St resets those from CSS on every hover change
+        this._iconContainer.width = this._iconSize + 4 + extraWidth;
+        this._icon.translation_x = iconShift;
 
         this._positionOverlays();
         this._tooltip?.reposition(this._iconSize * (scale - 1));
@@ -210,7 +212,7 @@ class AppIconButton extends St.Button {
     // the progress bar its bottom edge
     _positionOverlays() {
         let size = this._iconSize * this._scale;
-        let center = (this._iconSize + 4) / 2;
+        let center = (this._iconSize + 4) / 2 + this._icon.translation_x;
         let bottom = this._iconSize + 2;
 
         this._badgeWidget?.set_position(
@@ -230,6 +232,10 @@ class AppIconButton extends St.Button {
         return this._icon;
     }
 
+    holds(win) {
+        return this._getWindows().includes(win);
+    }
+
     _onClicked(button) {
         if (button === Clutter.BUTTON_SECONDARY) {
             this._openContextMenu();
@@ -237,6 +243,14 @@ class AppIconButton extends St.Button {
         }
 
         this._tooltip.hide();
+
+        // Shift+click minimizes all of the app's windows
+        if (button === Clutter.BUTTON_PRIMARY &&
+            global.get_pointer()[2] & Clutter.ModifierType.SHIFT_MASK) {
+            this._previewManager?.hidePreview();
+            this._getWindows().forEach(w => w.minimize());
+            return;
+        }
 
         // Middle click always opens a new window
         if (button === Clutter.BUTTON_MIDDLE) {
@@ -332,7 +346,7 @@ class AppIconButton extends St.Button {
     }
 
     _activate() {
-        let windows = this._getWindows();
+        let windows = this.cycleWindows;
         let action = this._settings.get('click-action');
 
         if (windows.length === 0) {
@@ -363,6 +377,27 @@ class AppIconButton extends St.Button {
                 let focused = global.display.get_focus_window();
                 let currentIdx = windows.indexOf(focused);
                 Main.activateWindow(windows[(currentIdx + 1) % windows.length]);
+                break;
+            }
+
+            // Through every window once, then minimize them all
+            case 'CYCLE_MIN': {
+                let focused = global.display.get_focus_window();
+                if (!windows.includes(focused)) {
+                    this._cycleStart = [...windows].sort((a, b) =>
+                        b.get_user_time() - a.get_user_time())[0];
+                    Main.activateWindow(this._cycleStart);
+                    break;
+                }
+                if (!windows.includes(this._cycleStart))
+                    this._cycleStart = focused;
+                let next = windows[(windows.indexOf(focused) + 1) % windows.length];
+                if (next === this._cycleStart) {
+                    this._cycleStart = null;
+                    windows.forEach(w => w.minimize());
+                } else {
+                    Main.activateWindow(next);
+                }
                 break;
             }
 
@@ -403,37 +438,36 @@ class AppIconButton extends St.Button {
             if (this._getWindows().length > 0)
                 this._previewManager?.showPreview(this._app, this);
         } else {
-            this._previewManager?.scheduleHide();
+            this._previewManager?.cancelShow();
             this._tooltip.hide();
         }
     }
 
     _onScroll(actor, event) {
-        let windows = this._getWindows();
-        if (windows.length <= 1) return Clutter.EVENT_PROPAGATE;
+        let windows = this.cycleWindows;
+        let step = scrollStep(event);
+        if (windows.length <= 1 || step === 0) return Clutter.EVENT_PROPAGATE;
 
-        let direction = event.get_scroll_direction();
-        let focused = global.display.get_focus_window();
-        let currentIdx = Math.max(windows.indexOf(focused), 0);
-
-        let nextIdx;
-        if (direction === Clutter.ScrollDirection.UP ||
-            direction === Clutter.ScrollDirection.LEFT) {
-            nextIdx = (currentIdx - 1 + windows.length) % windows.length;
-        } else if (direction === Clutter.ScrollDirection.DOWN ||
-                   direction === Clutter.ScrollDirection.RIGHT) {
-            nextIdx = (currentIdx + 1) % windows.length;
-        } else {
-            return Clutter.EVENT_PROPAGATE;
-        }
-
-        Main.activateWindow(windows[nextIdx]);
+        let currentIdx = Math.max(windows.indexOf(global.display.get_focus_window()), 0);
+        Main.activateWindow(windows[(currentIdx + step + windows.length) % windows.length]);
         return Clutter.EVENT_STOP;
     }
 
     // Windows of this app that belong on this taskbar
     _getWindows() {
         return filterWindows(this._app, this._settings, this._monitorIndex);
+    }
+
+    // How far the icon rises above the button when fully magnified (dock)
+    get magnifiedRise() {
+        return this._iconSize * (this._maxScale - 1);
+    }
+
+    // GNOME sorts windows by last use, which changes with every switch and
+    // would only ever alternate between two: cycle in opening order instead
+    get cycleWindows() {
+        return this._getWindows().sort((a, b) =>
+            a.get_stable_sequence() - b.get_stable_sequence());
     }
 
     updateRunningState() {
@@ -458,11 +492,53 @@ class AppIconButton extends St.Button {
         this._setClass('focused', isFocused);
         this._setClass('multi-window', count > 1);
 
-        // The focused app's bar spans the whole tile
-        if (this._desktopStyle) {
-            this._indicator.x_align = isFocused
-                ? Clutter.ActorAlign.FILL : Clutter.ActorAlign.CENTER;
-        }
+        // Switched to another app: the next click starts a new cycle
+        if (focusedWindow && !isFocused)
+            this._cycleStart = null;
+
+        let color = this._settings.get('indicator-icon-color') ? iconColor(this._app) : null;
+        let style = color ? `background-color: rgb(${color});` : null;
+        if (this._desktopStyle)
+            this._syncDesktopIndicator(count, isFocused, style);
+        else
+            this._indicator.set_style(style);
+    }
+
+    // Dash-to-panel look: a dot per window (up to four), or a bar across the
+    // whole tile for the focused app
+    _buildDesktopIndicator() {
+        this._indicator.layout_manager = new Clutter.BinLayout();
+        this._bar = new St.Widget({
+            style_class: 'fusion-desktop-bar', x_expand: true, y_expand: true, scale_x: 0,
+        });
+        this._bar.set_pivot_point(0.5, 0.5);
+        this._dots = new St.BoxLayout({
+            style_class: 'fusion-desktop-dots', x_expand: true, x_align: Clutter.ActorAlign.CENTER,
+        });
+        this._indicator.add_child(this._bar);
+        this._indicator.add_child(this._dots);
+    }
+
+    _syncDesktopIndicator(count, isFocused, style) {
+        let dots = Math.min(count, MAX_DOTS);
+        while (this._dots.get_n_children() > dots)
+            this._dots.get_last_child().destroy();
+        while (this._dots.get_n_children() < dots)
+            this._dots.add_child(new St.Widget({ style_class: 'fusion-desktop-dot' }));
+
+        this._bar.set_style(style);
+        this._dots.get_children().forEach(dot => dot.set_style(style));
+
+        if (!!isFocused === this._barShown)
+            return;
+        this._barShown = !!isFocused;
+        this._dots.visible = false;
+        this._bar.ease({
+            scale_x: isFocused ? 1 : 0,
+            duration: 200,
+            mode: Clutter.AnimationMode.EASE_IN_OUT_CUBIC,
+            onComplete: () => (this._dots.visible = !isFocused),
+        });
     }
 
     _setClass(name, enabled) {
@@ -589,7 +665,8 @@ export class Taskbar {
                 () => this._queueRefresh()),
             // Size changes need fresh icons
             ...this._settings.connectKeys(
-                ['icon-size', 'icon-margin', 'show-app-badges', 'show-app-progress'],
+                ['icon-size', 'icon-margin', 'show-app-badges', 'show-app-progress',
+                    'indicator-icon-color'],
                 () => this._rebuild()),
         ];
     }
@@ -599,6 +676,11 @@ export class Taskbar {
     get buttons() {
         let live = new Set(this._appButtons.values());
         return this.actor?.get_children().filter(c => live.has(c)) ?? [];
+    }
+
+    // An icon is being dragged
+    get dragging() {
+        return !!this._dragDropManager?.dragging;
     }
 
     // Coalesce bursts of signals (an app start emits several) into one update

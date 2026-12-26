@@ -2,11 +2,19 @@ import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { themeClass } from '../utils/theme.js';
 
-const GAP = 10;
+// Same distance as GNOME's menus
+const GAP = 6;
+// The preview closes once the pointer has been away this many checks
+const POINTER_CHECK_MS = 100;
+const CHECKS_UNTIL_CLOSE = 3;
+const PEEK_DELAY_MS = 500;
+const PEEK_FADE_MS = 200;
+const PEEK_OPACITY = 40;
 
 const WindowThumbnail = GObject.registerClass(
 class WindowThumbnail extends St.Button {
@@ -16,6 +24,7 @@ class WindowThumbnail extends St.Button {
             reactive: true,
             can_focus: true,
             track_hover: true,
+            button_mask: St.ButtonMask.ONE | St.ButtonMask.TWO,
         });
 
         this._metaWindow = metaWindow;
@@ -95,7 +104,11 @@ class WindowThumbnail extends St.Button {
         if (metaWindow.minimized)
             this.add_style_class_name('minimized');
 
-        this.connect('clicked', () => {
+        this.connect('clicked', (actor, button) => {
+            if (button === Clutter.BUTTON_MIDDLE) {
+                metaWindow.delete(global.get_current_time());
+                return;
+            }
             Main.activateWindow(metaWindow);
             onActivated?.();
         });
@@ -113,7 +126,7 @@ export class WindowPreviewManager {
         this._animator = animator;
         this._previewPopup = null;
         this._showTimer = null;
-        this._hideTimer = null;
+        this._watchId = 0;
         this._currentApp = null;
         this._windowsChangedId = 0;
     }
@@ -129,7 +142,7 @@ export class WindowPreviewManager {
         let windows = app.get_windows().filter(w => !w.skip_taskbar);
         if (windows.length === 0) return;
 
-        this._cancelTimers();
+        this._cancelShowTimer();
 
         // Moving between icons while a preview is open switches instantly
         let delay = immediate || this._previewPopup ? 0 : this._settings.get('preview-delay');
@@ -163,15 +176,14 @@ export class WindowPreviewManager {
         });
 
         windows.forEach(win => {
-            this._previewPopup.add_child(new WindowThumbnail(
-                win, previewWidth, previewHeight, () => this.hidePreview(), app));
-        });
-
-        this._previewPopup.connect('notify::hover', () => {
-            if (this._previewPopup?.hover)
-                this._cancelHideTimer();
-            else
-                this._scheduleHide();
+            let thumbnail = new WindowThumbnail(
+                win, previewWidth, previewHeight, () => this.hidePreview(), app);
+            thumbnail.connect('notify::hover', () => {
+                this._endPeek();
+                if (thumbnail.hover && this._settings?.get('preview-peek'))
+                    this._queuePeek(win);
+            });
+            this._previewPopup.add_child(thumbnail);
         });
 
         Main.layoutManager.addTopChrome(this._previewPopup);
@@ -179,16 +191,26 @@ export class WindowPreviewManager {
         this._sourceActor = sourceActor;
         this._currentApp = app;
 
-        // Close the preview if the app's windows change under it
+        // Drop closed windows from the preview, and close it with the last one
         this._windowsChangedId = app.connect('windows-changed', () => {
-            if (app.get_windows().length === 0)
+            let open = app.get_windows();
+            if (open.length === 0) {
                 this.hidePreview();
+                return;
+            }
+            let closed = this._previewPopup.get_children().filter(t => !open.includes(t.getWindow()));
+            if (closed.length > 0) {
+                this._endPeek();
+                closed.forEach(t => t.destroy());
+                this._position(sourceActor);
+            }
         });
 
         // Position once the popup has a size
         GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             if (!this._previewPopup) return GLib.SOURCE_REMOVE;
             this._position(sourceActor);
+            this._watchPointer();
             this._animator?.animatePreviewShow(this._previewPopup, this._isTop());
             if (!this._animator)
                 this._previewPopup.opacity = 255;
@@ -212,7 +234,8 @@ export class WindowPreviewManager {
         let x = sourceX + (sourceW - popupWidth) / 2;
         let y = this._isTop()
             ? sourceY + sourceH + GAP
-            : sourceY - popupHeight - GAP;
+            // Clear of the icon at its largest, like the dock's name labels
+            : sourceY - (sourceActor.magnifiedRise ?? 0) - popupHeight - GAP;
 
         x = Math.max(monitor.x + 6, Math.min(x, monitor.x + monitor.width - popupWidth - 6));
         y = Math.max(monitor.y + 6, Math.min(y, monitor.y + monitor.height - popupHeight - 6));
@@ -223,26 +246,59 @@ export class WindowPreviewManager {
             this._isTop() ? 0 : 1);
     }
 
-    scheduleHide() {
-        this._scheduleHide();
+    // The pointer left the icon: don't open a preview that is still waiting
+    cancelShow() {
+        this._cancelShowTimer();
     }
 
-    _scheduleHide() {
-        this._cancelTimers();
-
-        this._hideTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
-            this._hideTimer = null;
-
-            if (this._previewPopup?.hover || this._sourceActor?.hover)
+    // Closes the preview when the pointer leaves the icon and the preview.
+    // Reads the real pointer position: hover events can go missing when the
+    // pointer moves from the preview onto a window
+    _watchPointer() {
+        this._stopWatching();
+        let entered = false, away = 0;
+        this._watchId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, POINTER_CHECK_MS, () => {
+            let [x, y] = global.get_pointer();
+            if (this._contains(this._previewPopup, x, y) || this._contains(this._sourceActor, x, y) ||
+                this._pointerInGap(x, y)) {
+                entered = true;
+                away = 0;
+            } else if (entered && ++away >= CHECKS_UNTIL_CLOSE) {
+                this._watchId = 0;
+                this.hidePreview();
                 return GLib.SOURCE_REMOVE;
-
-            this.hidePreview();
-            return GLib.SOURCE_REMOVE;
+            }
+            return GLib.SOURCE_CONTINUE;
         });
     }
 
+    _stopWatching() {
+        if (this._watchId)
+            GLib.source_remove(this._watchId);
+        this._watchId = 0;
+    }
+
+    _contains(actor, px, py) {
+        if (!actor?.get_stage())
+            return false;
+        let [x, y] = actor.get_transformed_position();
+        let [w, h] = actor.get_transformed_size();
+        return px >= x && px < x + w && py >= y && py < y + h;
+    }
+
+    // In the space between the icon and its preview
+    _pointerInGap(px, py) {
+        if (!this._sourceActor?.get_stage())
+            return false;
+        let { x, y, width, height } = this._previewPopup;
+        let [, iconY] = this._sourceActor.get_transformed_position();
+        let [from, to] = this._isTop()
+            ? [iconY + this._sourceActor.height, y] : [y + height, iconY];
+        return px >= x && px < x + width && py >= from - 1 && py <= to + 1;
+    }
+
     hidePreview() {
-        this._cancelTimers();
+        this._cancelShowTimer();
 
         if (!this._previewPopup)
             return;
@@ -257,7 +313,57 @@ export class WindowPreviewManager {
         }
     }
 
+    // Peek: show the hovered window at its real place and fade the others
+    _queuePeek(win) {
+        this._peekTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PEEK_DELAY_MS, () => {
+            this._peekTimer = 0;
+            this._startPeek(win);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _startPeek(win) {
+        let source = win.get_compositor_private();
+        if (!source)
+            return;
+
+        // A clone also works for minimized windows and other workspaces
+        this._peekClone = new Clutter.Clone({
+            name: 'fusionPeek', source, opacity: 0,
+            x: source.x, y: source.y, width: source.width, height: source.height,
+        });
+        Main.uiGroup.insert_child_above(this._peekClone, global.window_group);
+        this._peekClone.ease({ opacity: 255, duration: PEEK_FADE_MS });
+
+        this._peekFaded = global.get_window_actors().filter(a => a.visible &&
+            a.meta_window.get_window_type() !== Meta.WindowType.DESKTOP);
+        this._peekFaded.forEach(a => {
+            a._fusionOpacity ??= a.opacity;
+            a.ease({ opacity: PEEK_OPACITY, duration: PEEK_FADE_MS });
+        });
+    }
+
+    _endPeek() {
+        if (this._peekTimer) {
+            GLib.source_remove(this._peekTimer);
+            this._peekTimer = 0;
+        }
+
+        this._peekClone?.destroy();
+        this._peekClone = null;
+
+        let alive = new Set(global.get_window_actors());
+        this._peekFaded?.filter(a => alive.has(a)).forEach(a => a.ease({
+            opacity: a._fusionOpacity,
+            duration: PEEK_FADE_MS,
+            onComplete: () => delete a._fusionOpacity,
+        }));
+        this._peekFaded = null;
+    }
+
     _detach() {
+        this._stopWatching();
+        this._endPeek();
         if (this._windowsChangedId && this._currentApp) {
             this._currentApp.disconnect(this._windowsChangedId);
         }
@@ -281,11 +387,6 @@ export class WindowPreviewManager {
         }
     }
 
-    _cancelTimers() {
-        this._cancelShowTimer();
-        this._cancelHideTimer();
-    }
-
     _cancelShowTimer() {
         if (this._showTimer) {
             GLib.source_remove(this._showTimer);
@@ -293,15 +394,8 @@ export class WindowPreviewManager {
         }
     }
 
-    _cancelHideTimer() {
-        if (this._hideTimer) {
-            GLib.source_remove(this._hideTimer);
-            this._hideTimer = null;
-        }
-    }
-
     destroy() {
-        this._cancelTimers();
+        this._cancelShowTimer();
         this._destroyPopup();
         this._settings = null;
         this._animator = null;

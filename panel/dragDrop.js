@@ -12,6 +12,10 @@ export class DragDropManager {
         this._dragOriginalIndex = -1;
     }
 
+    get dragging() {
+        return !!this._dragPlaceholder;
+    }
+
     makeDraggable(appButton) {
         if (!this._settings.get('enable-drag-drop')) return;
 

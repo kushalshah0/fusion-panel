@@ -109,19 +109,14 @@ export const DockItem = GObject.registerClass({
         this._tooltip?.hide();
     }
 
-    setMagnification(scale) {
-        scale = Math.min(Math.max(scale, 1), this._maxScale);
-        // Skip tiny steps, but always land exactly on rest size
-        if (scale === this._scale || (scale !== 1 && Math.abs(scale - this._scale) < 0.001))
-            return;
-
-        this._scale = scale;
-        let visual = scale / this._maxScale;
+    setMagnification(scale, extraWidth = 0, iconShift = 0) {
+        this._scale = Math.min(Math.max(scale, 1), this._maxScale);
+        let visual = this._scale / this._maxScale;
         this._icon.set_scale(visual, visual);
 
-        let extra = Math.round((this._iconSize + 4) * (scale - 1) / 2);
-        this._iconContainer.margin_left = extra;
-        this._iconContainer.margin_right = extra;
+        // Not margins: St resets those from CSS on every hover change
+        this._iconContainer.width = this._iconSize + 4 + extraWidth;
+        this._icon.translation_x = iconShift;
         this._tooltip?.reposition(this._iconSize * (scale - 1));
     }
 });

@@ -192,7 +192,10 @@
 
 /* ===== SYSTEM INDICATORS =====
    GNOME's theme only styles these inside #panel, so restyle them here */
-.fusion-system-indicators {
+.fusion-system-indicators,
+.fusion-system-indicators #panelLeft,
+.fusion-system-indicators #panelCenter,
+.fusion-system-indicators #panelRight {
     spacing: 2px;
 }
 
@@ -201,10 +204,11 @@
     font-weight: bold;
     font-feature-settings: "tnum";
     border-radius: 99px;
-    border: none;
-    box-shadow: none;
-    padding: 0 10px;
-    margin: 4px 0;
+    /* Full height with the pill inset by the border, as in GNOME's theme:
+       menus open from the button's edge, so that must be the panel's edge */
+    border: 4px solid transparent;
+    box-shadow: inset 0 0 0 100px transparent;
+    padding: 0 6px;
     -natural-hpadding: 10px;
     -minimum-hpadding: 6px;
     transition-duration: 150ms;
@@ -214,13 +218,18 @@
 .fusion-system-indicators .panel-button:active,
 .fusion-system-indicators .panel-button:checked,
 .fusion-system-indicators .panel-button:focus {
-    background-color: rgba(255, 255, 255, 0.14);
-    box-shadow: none;
+    background-color: transparent;
+    box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.14);
 }
 
 .fusion-system-indicators .system-status-icon {
     icon-size: 16px;
     padding: 0 3px;
+}
+
+/* Do Not Disturb and unread bell next to the clock */
+.fusion-system-indicators .messages-indicator {
+    icon-size: 16px;
 }
 
 .fusion-theme-light .fusion-system-indicators .panel-button {
@@ -230,7 +239,7 @@
 .fusion-theme-light .fusion-system-indicators .panel-button:hover,
 .fusion-theme-light .fusion-system-indicators .panel-button:active,
 .fusion-theme-light .fusion-system-indicators .panel-button:checked {
-    background-color: rgba(0, 0, 0, 0.08);
+    box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.08);
 }
 
 /* ===== TASKBAR SEPARATOR ===== */
@@ -450,7 +459,7 @@
     border-color: rgba(255, 255, 255, 0.08);
 }
 
-.fusion-theme-light .fusion-topbar .fusion-surface {
+.fusion-topbar.fusion-theme-light .fusion-surface {
     border-color: rgba(0, 0, 0, 0.06);
 }
 
@@ -474,24 +483,30 @@
     transition-duration: 150ms;
 }
 
-.fusion-topbar-button:hover,
+.fusion-topbar-button:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
 .fusion-topbar-button:active,
 .fusion-topbar-button:checked {
-    background-color: rgba(255, 255, 255, 0.14);
+    background-color: rgba(255, 255, 255, 0.24);
 }
 
 .fusion-theme-light .fusion-topbar-button {
     color: #1d1d1f;
 }
 
-.fusion-theme-light .fusion-topbar-button:hover,
-.fusion-theme-light .fusion-topbar-button:active,
-.fusion-theme-light .fusion-topbar-button:checked {
+.fusion-theme-light .fusion-topbar-button:hover {
     background-color: rgba(0, 0, 0, 0.08);
 }
 
+.fusion-theme-light .fusion-topbar-button:active,
+.fusion-theme-light .fusion-topbar-button:checked {
+    background-color: rgba(0, 0, 0, 0.14);
+}
+
 .fusion-topbar-logo {
-    padding: 0 10px;
+    padding: 0 8px;
 }
 
 .fusion-topbar-logo-icon {
@@ -513,13 +528,138 @@
     color: rgba(0, 0, 0, 0.5);
 }
 
-.fusion-topbar .fusion-system-indicators .panel-button {
-    margin: 3px 0;
-    font-size: 13px;
+/* One gap of 16px between all icons, as on a Mac: 8px on both sides of every
+   button, 16px between icons that share one */
+.fusion-topbar .fusion-system-indicators,
+.fusion-topbar .fusion-system-indicators #panelLeft,
+.fusion-topbar .fusion-system-indicators #panelCenter,
+.fusion-topbar .fusion-system-indicators #panelRight {
+    spacing: 0;
 }
 
-.fusion-topbar .fusion-workspace-indicator {
-    margin: 0 4px;
+/* Lit as on a Mac: a capsule 3px off the edges of the bar, brighter while open */
+.fusion-topbar .fusion-system-indicators .panel-button {
+    border-radius: 99px;
+    border-width: 3px;
+    border-left-width: 0;
+    border-right-width: 0;
+    padding: 0 8px;
+    -natural-hpadding: 8px;
+    -minimum-hpadding: 8px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.fusion-topbar .fusion-system-indicators .panel-status-indicators-box {
+    spacing: 16px;
+}
+
+.fusion-topbar .fusion-system-indicators .panel-button:active,
+.fusion-topbar .fusion-system-indicators .panel-button:checked {
+    box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.24);
+}
+
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .panel-button:active,
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .panel-button:checked {
+    box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.14);
+}
+
+/* On these the capsule is on what is inside, off the edges by a margin: a border on
+   two sides only makes it egg-shaped. The buttons themselves reach the edges, for
+   the pointer and as the menus open from there */
+.fusion-topbar .fusion-system-indicators .fusion-topbar-status,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-status:hover,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-status:active,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-status:focus,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-icon,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-icon:hover,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-icon:active,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-icon:checked,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-icon:focus,
+.fusion-topbar .fusion-system-indicators .clock-display,
+.fusion-topbar .fusion-system-indicators .clock-display:hover,
+.fusion-topbar .fusion-system-indicators .clock-display:active,
+.fusion-topbar .fusion-system-indicators .clock-display:checked,
+.fusion-topbar .fusion-system-indicators .clock-display:focus {
+    border-width: 0;
+    padding: 0;
+    -natural-hpadding: 0;
+    -minimum-hpadding: 0;
+    box-shadow: none;
+}
+
+.fusion-topbar .fusion-system-indicators .panel-button .system-status-icon {
+    icon-size: 16px;
+    padding: 0;
+    margin: 0;
+}
+
+.fusion-topbar .fusion-system-indicators .fusion-topbar-status .panel-status-indicators-box {
+    spacing: 0;
+}
+
+.fusion-topbar .fusion-system-indicators .fusion-topbar-status .fusion-status-item,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-icon .system-status-icon {
+    margin: 3px 0;
+    padding: 0 8px;
+    border-radius: 99px;
+    background-color: transparent;
+    transition-duration: 150ms;
+}
+
+/* The percentage belongs to the battery */
+.fusion-topbar .fusion-system-indicators .fusion-topbar-status .fusion-status-item.panel-status-indicators-box {
+    spacing: 5px;
+}
+
+.fusion-topbar .fusion-system-indicators .clock-display .clock-display-box {
+    margin: 3px 0;
+    padding: 0 10px;
+    spacing: 0;
+    border-radius: 99px;
+    background-color: transparent;
+    transition-duration: 150ms;
+}
+
+.fusion-topbar .fusion-system-indicators .clock-display-box .clock {
+    padding: 0;
+    margin: 0;
+}
+
+.fusion-topbar .fusion-system-indicators .messages-indicator {
+    margin-left: 8px;
+}
+
+.fusion-topbar .fusion-system-indicators .fusion-topbar-status .fusion-status-item:hover,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-icon:hover .system-status-icon,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-icon:focus .system-status-icon,
+.fusion-topbar .fusion-system-indicators .clock-display:hover .clock-display-box,
+.fusion-topbar .fusion-system-indicators .clock-display:focus .clock-display-box {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.fusion-topbar .fusion-system-indicators .fusion-topbar-status .fusion-status-item.fusion-status-open,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-icon:active .system-status-icon,
+.fusion-topbar .fusion-system-indicators .fusion-topbar-icon:checked .system-status-icon,
+.fusion-topbar .fusion-system-indicators .clock-display:active .clock-display-box,
+.fusion-topbar .fusion-system-indicators .clock-display:checked .clock-display-box {
+    background-color: rgba(255, 255, 255, 0.24);
+}
+
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .fusion-topbar-status .fusion-status-item:hover,
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .fusion-topbar-icon:hover .system-status-icon,
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .fusion-topbar-icon:focus .system-status-icon,
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .clock-display:hover .clock-display-box,
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .clock-display:focus .clock-display-box {
+    background-color: rgba(0, 0, 0, 0.08);
+}
+
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .fusion-topbar-status .fusion-status-item.fusion-status-open,
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .fusion-topbar-icon:active .system-status-icon,
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .fusion-topbar-icon:checked .system-status-icon,
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .clock-display:active .clock-display-box,
+.fusion-topbar.fusion-theme-light .fusion-system-indicators .clock-display:checked .clock-display-box {
+    background-color: rgba(0, 0, 0, 0.14);
 }
 
 /* ===== PROGRESS BAR (LauncherEntry progress) ===== */
@@ -723,6 +863,11 @@
     spacing: 0;
 }
 
+.fusion-desktop-style #panel #panelLeft,
+.fusion-desktop-style #panel #panelCenter {
+    spacing: 0;
+}
+
 .fusion-app-button.fusion-desktop-button {
     padding: 0;
     border-radius: 8px;
@@ -745,29 +890,27 @@
     background-color: rgba(238, 238, 238, 0.32);
 }
 
-.fusion-desktop-button .fusion-app-indicator {
-    width: 3px;
+.fusion-desktop-button .fusion-app-indicator,
+.fusion-desktop-button .fusion-app-indicator.focused,
+.fusion-desktop-button .fusion-app-indicator.multi-window {
+    width: auto;
     height: 3px;
     margin: 0;
-    border-radius: 2px;
+    background-color: transparent;
+}
+
+.fusion-desktop-bar {
     background-color: #f2f2f2;
 }
 
-/* Several windows: two dots */
-.fusion-desktop-button .fusion-app-indicator.multi-window {
-    width: 9px;
-    border-radius: 0;
-    background-color: transparent;
-    border-left: 3px solid #f2f2f2;
-    border-right: 3px solid #f2f2f2;
+.fusion-desktop-dots {
+    spacing: 3px;
 }
 
-.fusion-desktop-button .fusion-app-indicator.focused,
-.fusion-desktop-button .fusion-app-indicator.focused.multi-window {
-    width: 0;
+.fusion-desktop-dot {
+    width: 3px;
     height: 3px;
-    border: none;
-    border-radius: 0;
+    border-radius: 2px;
     background-color: #f2f2f2;
 }
 
@@ -779,14 +922,13 @@
     background-color: rgba(0, 0, 0, 0.12);
 }
 
-.fusion-theme-light .fusion-desktop-button .fusion-app-indicator,
-.fusion-theme-light .fusion-desktop-button .fusion-app-indicator.focused {
-    background-color: #303030;
+.fusion-theme-light .fusion-desktop-button .fusion-app-indicator {
+    background-color: transparent;
 }
 
-.fusion-theme-light .fusion-desktop-button .fusion-app-indicator.multi-window {
-    background-color: transparent;
-    border-color: #303030;
+.fusion-theme-light .fusion-desktop-bar,
+.fusion-theme-light .fusion-desktop-dot {
+    background-color: #303030;
 }
 
 /* Window previews in the dash-to-panel style: flat, panel-coloured cards
@@ -836,25 +978,8 @@
     background-color: rgba(238, 238, 238, 0.25);
 }
 
-/* Tray, clock and workspace dots hover like the app tiles: full height,
-   8px corners, same greys (instead of GNOME's inset pills) */
-.fusion-desktop-style #panel .panel-button,
-.fusion-desktop-style #panel .panel-button.clock-display .clock {
-    border: 0 !important;
-    border-radius: 8px;
-    box-shadow: none !important;
-}
-
-.fusion-desktop-style #panel .panel-button:hover,
-.fusion-desktop-style #panel .panel-button:focus,
-.fusion-desktop-style #panel .panel-button.clock-display:hover,
-.fusion-desktop-style #panel .panel-button.clock-display:focus {
-    background-color: rgba(238, 238, 236, 0.10) !important;
-}
-
-.fusion-desktop-style #panel .panel-button:active,
-.fusion-desktop-style #panel .panel-button:checked,
-.fusion-desktop-style #panel .panel-button.clock-display:active,
-.fusion-desktop-style #panel .panel-button.clock-display:checked {
-    background-color: rgba(238, 238, 238, 0.25) !important;
+/* The theme lifts the calendar off the screen edge, which left it further
+   from the panel than every other menu (dash-to-panel does the same) */
+.popup-menu.panel-menu {
+    margin-bottom: 0;
 }

@@ -3,6 +3,9 @@ import Clutter from 'gi://Clutter';
 const RAMP_IN_MS = 120;
 const RAMP_OUT_MS = 220;
 
+// Same rounding on both sides of the dock's centre, so the dock stays centred
+const roundOut = v => Math.sign(v) * Math.round(Math.abs(v));
+
 /**
  * macOS-style dock magnification.
  *
@@ -12,14 +15,16 @@ const RAMP_OUT_MS = 220;
  * relative to the dock's centre line, which stays fixed because the dock is
  * always centred on its monitor.
  *
- * Items must implement setMagnification(scale) and have a `baseIconSize`.
+ * Items must have a `baseIconSize` and implement setMagnification(scale, extraWidth,
+ * iconShift): whole pixels to widen by, and where the icon's centre moves to.
  */
 export class Magnifier {
-    constructor({ reactiveActor, getItems, getCenterX, maxScale, rangeIcons = 2.6 }) {
+    constructor({ reactiveActor, getItems, getCenterX, maxScale, onApply, rangeIcons = 2.6 }) {
         this._actor = reactiveActor;
         this._getItems = getItems;
         this._getCenterX = getCenterX;
         this._maxScale = maxScale;
+        this._onApply = onApply;
         this._rangeIcons = rangeIcons;
 
         this._restOffsets = new Map(); // item -> offset of its rest centre from the dock centre
@@ -131,6 +136,7 @@ export class Magnifier {
     }
 
     _apply() {
+        this._onApply();
         let items = this._getItems();
         if (this._pointerX === null || this._amount === 0) {
             items.forEach(item => item.setMagnification(1));
@@ -138,17 +144,27 @@ export class Magnifier {
         }
 
         let center = this._getCenterX();
-        for (let item of items) {
+        let grown = items.map(item => {
             let offset = this._restOffsets.get(item);
-            if (offset === undefined) {
-                item.setMagnification(1);
-                continue;
+            let scale = 1;
+            if (offset !== undefined) {
+                let range = item.baseIconSize * this._rangeIcons;
+                let t = Math.abs(this._pointerX - (center + offset)) / range;
+                let bell = t >= 1 ? 0 : (Math.cos(Math.PI * t) + 1) / 2;
+                scale = 1 + (this._maxScale - 1) * bell * this._amount;
             }
+            return { item, scale, extra: (item.baseIconSize + 4) * (scale - 1) };
+        });
 
-            let range = item.baseIconSize * this._rangeIcons;
-            let t = Math.abs(this._pointerX - (center + offset)) / range;
-            let bell = t >= 1 ? 0 : (Math.cos(Math.PI * t) + 1) / 2;
-            item.setMagnification(1 + (this._maxScale - 1) * bell * this._amount);
+        // Layout works in whole pixels. Rounding each icon's width on its own
+        // makes the row wobble, so round the edges between icons instead and
+        // let the icon itself make up the fraction
+        let left = -grown.reduce((sum, g) => sum + g.extra, 0) / 2;
+        for (let { item, scale, extra } of grown) {
+            let right = left + extra;
+            let edge = roundOut(left);
+            item.setMagnification(scale, roundOut(right) - edge, (left + right) / 2 - edge);
+            left = right;
         }
     }
 

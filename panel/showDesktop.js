@@ -21,6 +21,11 @@ export class DesktopToggle {
         });
     }
 
+    // Is it out of sight only for the desktop to show?
+    hides(win) {
+        return this._hidden.includes(win);
+    }
+
     _windows() {
         let workspace = global.workspace_manager.get_active_workspace();
         return workspace.list_windows().filter(w =>

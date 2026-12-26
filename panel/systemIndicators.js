@@ -1,34 +1,35 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import GnomeDesktop from 'gi://GnomeDesktop';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const CENTER_NAMES = ['dateMenu', 'messageIndicator', 'notifications'];
-
-// These always stay at the far right, in this order
-const PINNED_RIGHT = ['keyboard', 'a11y', 'quickSettings', 'aggregateMenu'];
+// GNOME 45 has the older name
+const CHILD_ADDED = GObject.signal_lookup('child-added', Clutter.Actor.$gtype)
+    ? 'child-added' : 'actor-added';
 
 /**
- * Borrows the status indicators from GNOME's (hidden) top panel.
+ * Borrows GNOME's (hidden) top panel: its left, centre and right boxes move
+ * over whole, as dash-to-panel does. Extensions keep adding and removing their
+ * indicators in those boxes at any time, and they show up here in place.
  *
- * PANEL layout: clock/notifications go in `centerActor`, the rest in `actor`.
- * DOCK layout:  everything goes in `actor`, with the clock last (macOS style).
+ * The workspace dots, clock and system menu are placed on their own:
+ * PANEL layout: tray, clock (or in `centerActor`), system menu.
+ * DOCK layout:  tray, system menu, `beforeClock`, clock (macOS style).
  */
 export class SystemIndicators {
     constructor(settings, {
         layout = 'PANEL', clockInCenter = true, stackedClock = false,
-        nativeStyle = false, activitiesTarget = null, buttonStyle = null,
+        nativeStyle = false, activitiesTarget = null,
+        leftTarget = null, centerTarget = null, beforeClock = [],
     } = {}) {
-        this._buttonStyle = buttonStyle;
         this._settings = settings;
         this._layout = layout;
-        this._activitiesTarget = activitiesTarget;
         // Inside a container named 'panel', GNOME's own theme styles the
         // buttons (as with dash-to-panel), so ours must stay out of the way
         let styleClass = nativeStyle ? 'fusion-system-indicators-native' : 'fusion-system-indicators';
         this._clockInCenter = layout === 'PANEL' && clockInCenter;
-        this._movedIndicators = [];
 
         this.centerActor = new St.BoxLayout({
             style_class: styleClass,
@@ -40,7 +41,8 @@ export class SystemIndicators {
             y_align: Clutter.ActorAlign.CENTER,
         });
 
-        this._stealIndicators();
+        this._beforeClock = beforeClock;
+        this._takeBoxes(activitiesTarget, leftTarget ?? this.actor, centerTarget ?? this.actor);
 
         if (stackedClock)
             this._stackClock();
@@ -95,73 +97,71 @@ export class SystemIndicators {
         this._clockDisplay = null;
     }
 
-    _stealIndicators() {
-        let statusArea = Main.panel.statusArea;
-        let allKeys = Object.keys(statusArea);
+    _takeBoxes(activitiesTarget, leftTarget, centerTarget) {
+        let { _leftBox: left, _centerBox: center, _rightBox: right, statusArea } = Main.panel;
 
-        const moveIndicator = (name, targetActor) => {
-            let indicator = statusArea[name];
-            if (!indicator?.container) return;
-            let container = indicator.container;
-            let parent = container.get_parent();
-            if (!parent) return;
+        // Buttons with a place of their own, wherever GNOME has them.
+        // Without a target (workspace dots) a button stays in the hidden panel
+        let clock = [statusArea.dateMenu, this._clockInCenter ? this.centerActor : this.actor];
+        let system = [statusArea.quickSettings, this.actor];
+        this._ownButtons = [
+            [statusArea.activities, activitiesTarget],
+            ...this._layout === 'DOCK' ? [system, clock] : [clock, system],
+        ].filter(([button]) => button?.container.get_parent()).map(([button, target]) => {
+            let container = button.container, home = container.get_parent();
+            return { container, target, home, first: container === home.get_first_child() };
+        });
 
-            this._movedIndicators.push({
-                name,
-                indicator,
-                originalParent: parent,
-                originalIndex: parent.get_children().indexOf(container),
-                originalStyle: indicator.get_style?.() ?? null,
+        this._boxes = [[left, leftTarget], [center, centerTarget], [right, this.actor]]
+            .map(([box, target]) => {
+                let home = box.get_parent();
+                home?.remove_child(box);
+                target.add_child(box);
+                // GNOME puts its own buttons back when the session mode changes
+                let id = box.connect(CHILD_ADDED, () => this._queuePlaceOwnButtons());
+                return { box, home, id };
             });
-            if (this._buttonStyle && indicator.set_style)
-                indicator.set_style(this._buttonStyle);
+        this._placeOwnButtons();
+    }
 
-            parent.remove_child(container);
-            targetActor.add_child(container);
-        };
+    _placeOwnButtons() {
+        this._ownButtons.forEach(({ container, target }) => {
+            container.get_parent()?.remove_child(container);
+            (target ?? Main.panel).add_child(container);
+        });
+        let clock = Main.panel.statusArea.dateMenu.container;
+        this._beforeClock.forEach(button => {
+            button.get_parent()?.remove_child(button);
+            this.actor.insert_child_below(button, clock);
+        });
+    }
 
-        let centerTarget = this._clockInCenter ? this.centerActor : null;
+    // Not while GNOME is still adding the button
+    _queuePlaceOwnButtons() {
+        if (this._placeId || !this._ownButtons.some(o => o.container.get_parent() === o.home))
+            return;
+        this._placeId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._placeId = 0;
+            this._placeOwnButtons();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
 
-        if (centerTarget) {
-            for (let name of allKeys) {
-                if (CENTER_NAMES.includes(name))
-                    moveIndicator(name, centerTarget);
-            }
+    _returnBoxes() {
+        if (this._placeId) {
+            GLib.source_remove(this._placeId);
+            this._placeId = 0;
         }
-
-        // GNOME's workspace dots: only where asked (desktop panel, left end),
-        // never in the tray
-        if (this._activitiesTarget && statusArea.activities) {
-            moveIndicator('activities', this._activitiesTarget);
-        }
-
-        // Third-party / unknown indicators
-        for (let name of allKeys) {
-            if (CENTER_NAMES.includes(name) || PINNED_RIGHT.includes(name) || name === 'activities')
-                continue;
-            moveIndicator(name, this.actor);
-        }
-
-        // Desktop panel (dash-to-panel): tray, then the clock, then the
-        // system menu at the far right. Top bar: the clock goes last (macOS)
-        let clockBeforeSystem = !centerTarget && this._layout === 'PANEL' &&
-            !!statusArea.quickSettings;
-        const moveClock = () => {
-            for (let name of CENTER_NAMES) {
-                if (statusArea[name])
-                    moveIndicator(name, this.actor);
-            }
-        };
-
-        for (let name of PINNED_RIGHT) {
-            if (clockBeforeSystem && name === 'quickSettings')
-                moveClock();
-            if (statusArea[name])
-                moveIndicator(name, this.actor);
-        }
-
-        if (!centerTarget && !clockBeforeSystem)
-            moveClock();
+        this._boxes.forEach(({ box, home, id }) => {
+            box.disconnect(id);
+            box.get_parent()?.remove_child(box);
+            home?.add_child(box);
+        });
+        this._ownButtons.forEach(({ container, home, first }) => {
+            container.get_parent()?.remove_child(container);
+            home.insert_child_at_index(container, first ? 0 : -1);
+        });
+        this._boxes = this._ownButtons = [];
     }
 
     // Classic panel: move GNOME's (hidden) panel box to where our panel is,
@@ -201,21 +201,7 @@ export class SystemIndicators {
         if (this._panelBoxStrutChanged)
             this._setPanelBoxStrut(true);
 
-        this._movedIndicators.forEach(({ indicator, originalParent, originalIndex, originalStyle }) => {
-            if (this._buttonStyle)
-                indicator.set_style?.(originalStyle);
-            let container = indicator.container;
-            container.get_parent()?.remove_child(container);
-
-            if (originalParent) {
-                if (originalIndex >= 0 && originalIndex < originalParent.get_children().length)
-                    originalParent.insert_child_at_index(container, originalIndex);
-                else
-                    originalParent.add_child(container);
-            }
-        });
-
-        this._movedIndicators = [];
+        this._returnBoxes();
         this.centerActor?.destroy();
         this.centerActor = null;
         this.actor?.destroy();

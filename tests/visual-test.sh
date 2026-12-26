@@ -18,6 +18,11 @@ if [ -z "${FT_INNER:-}" ]; then
 fi
 
 export GSETTINGS_BACKEND=memory
+# Files the features write go here, not into your own ~/.config
+USER_DIRS="${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs"
+export XDG_CONFIG_HOME="$FT_SHOTS/config"
+mkdir -p "$XDG_CONFIG_HOME"
+[ -f "$USER_DIRS" ] && cp "$USER_DIRS" "$XDG_CONFIG_HOME/"
 SIZE="${SIZE:-1440x900}"
 LOG="$FT_SHOTS/shell.log"
 LIVE="$FT_SHOTS/live.png"

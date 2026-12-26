@@ -3,9 +3,11 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { themeClass } from '../utils/theme.js';
+import { followChange } from '../blur/wholeRedraw.js';
 
 const SHOW_DELAY_MS = 350;
-const GAP = 8;
+// Same distance as GNOME's menus
+const GAP = 6;
 
 // A small glass label shown above (or below) an actor after a short hover
 export class Tooltip {
@@ -42,6 +44,7 @@ export class Tooltip {
         Main.uiGroup.add_child(this._label);
         this.reposition();
 
+        followChange();
         this._label.translation_y = this._side === 'TOP' ? -4 : 4;
         this._label.ease({
             opacity: 255,
@@ -84,6 +87,7 @@ export class Tooltip {
 
         let label = this._label;
         this._label = null;
+        followChange();
         label.ease({
             opacity: 0,
             duration: 100,
