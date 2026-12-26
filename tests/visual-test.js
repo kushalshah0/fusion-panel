@@ -102,6 +102,7 @@
 
     try {
         // ---------- Layout ----------
+        S.set_boolean('touchpad-swipes', false); // the real touchpad must not join in
         await step('Switching to Dock layout');
         global.settings.set_strv('favorite-apps', [NAUTILUS, CALC]);
         S.set_string('layout-mode', 'DOCK');
@@ -395,6 +396,25 @@
             await check('Off again: profiles and style as before', before === state());
         }
 
+        await step('Finder look for Files');
+        if (!pm()._settings.get('mac-files')) {
+            let folder = GLib.build_filenamev([GLib.get_user_config_dir(), 'gtk-4.0']);
+            let content = name => {
+                let path = GLib.build_filenamev([folder, name]);
+                return GLib.file_test(path, GLib.FileTest.EXISTS)
+                    ? new TextDecoder().decode(GLib.file_get_contents(path)[1]) : null;
+            };
+            let before = content('gtk.css');
+            pm()._settings.set('mac-files', true);
+            await sleep(300);
+            await check('Its style is there and loaded',
+                !!content('gtk.css')?.includes('fusion-files.css') && !!content('fusion-files.css'));
+            pm()._settings.set('mac-files', false);
+            await sleep(300);
+            await check('Off again: all as before',
+                content('gtk.css') === before && content('fusion-files.css') === null);
+        }
+
         await step('Screenshot thumbnail');
         let thumbnail = Main.extensionManager.lookup('fusion-panel@kushalshah0').stateObj._thumbnail;
         let { Source, Notification } = await import('resource:///org/gnome/shell/ui/messageTray.js');
@@ -438,7 +458,6 @@
 
         await step('Swiping three fingers up and down on an older touchpad');
         let swipes = Main.extensionManager.lookup('fusion-panel@kushalshah0').stateObj._swipes;
-        swipes._stop(); // the real touchpad must not join in
         let swipe = async (dx, dy) => {
             swipes._swipe('begin', 0, 0);
             for (let i = 0; i < 20; i++) {

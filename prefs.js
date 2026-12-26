@@ -611,6 +611,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'Red, yellow and green on the left. The desktop restarts for a moment; reopen your apps to see it in all of them'));
         desktopGroup.add(this._switchRow(settings, 'mac-terminal', 'Mac Terminal',
             'Colours, font and title bar of Apple\'s Terminal, light or dark with the system. Close all terminals once for the title bar'));
+        desktopGroup.add(this._switchRow(settings, 'mac-files', 'Mac Files',
+            'Files in the look of the Finder. Close all its windows once to see it'));
         desktopGroup.add(this._switchRow(settings, 'small-osd', 'Small Volume and Brightness Pop-up',
             'A capsule low on the screen, as on a Mac, instead of GNOME\'s own'));
         desktopGroup.add(this._switchRow(settings, 'mac-lock-screen', 'Mac Lock Screen',

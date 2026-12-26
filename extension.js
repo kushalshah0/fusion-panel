@@ -7,6 +7,7 @@ import { WindowButtons } from './windows/windowButtons.js';
 import { ScreenshotThumbnail } from './screenshots/screenshotThumbnail.js';
 import { LockScreen } from './lock/lockScreen.js';
 import { MacTerminal } from './terminal/macTerminal.js';
+import { MacFiles } from './files/macFiles.js';
 import { SettingsManager } from './utils/settings.js';
 import { initTheme, destroyTheme } from './utils/theme.js';
 import { keepWindowActive } from './utils/keepWindowActive.js';
@@ -40,6 +41,9 @@ export default class FusionPanelExtension extends Extension {
 
             this._terminal = new MacTerminal(this._settings, this.dir);
             this._terminal.enable();
+
+            this._files = new MacFiles(this._settings, this.dir);
+            this._files.enable();
 
             this._thumbnail = new ScreenshotThumbnail(this._settings, this.dir);
             this._thumbnail.enable();
@@ -94,6 +98,8 @@ export default class FusionPanelExtension extends Extension {
             this._undoKeepActive = null;
             this._swipes?.disable();
             this._swipes = null;
+            this._files?.disable();
+            this._files = null;
             this._terminal?.disable();
             this._terminal = null;
             this._lockScreen?.disable();

@@ -1,0 +1,116 @@
+/* GNOME Files as the Finder. "window.view" is the window of Files only */
+
+/* Sidebar: low rows, blue signs, a soft grey on the open folder */
+window.view placessidebar .navigation-sidebar {
+    padding: 4px 10px;
+}
+
+window.view placessidebar .navigation-sidebar > row {
+    min-height: 28px;
+    margin: 0;
+    border-radius: 6px;
+}
+
+window.view placessidebar .navigation-sidebar > row > revealer {
+    padding: 0 8px;
+}
+
+window.view placessidebar .navigation-sidebar > row:selected {
+    background-color: alpha(currentColor, 0.12);
+}
+
+window.view placessidebar image.sidebar-icon {
+    color: #0a84ff;
+    opacity: 1;
+}
+
+window.view placessidebar image.sidebar-icon:backdrop {
+    opacity: 0.6;
+}
+
+/* Toolbar: the name of the folder in bold, no field around it, light signs */
+window.view #NautilusPathBar {
+    background: none;
+}
+
+window.view #NautilusPathButton.current-dir label {
+    font-weight: 700;
+}
+
+window.view headerbar button.image-button:not(:hover):not(:checked):not(:active) > image {
+    opacity: 0.75;
+}
+
+/* List: low rows, a full blue on what is selected */
+.nautilus-list-view columnview > listview {
+    padding-top: 4px;
+    border-spacing: 0;
+}
+
+.nautilus-list-view columnview {
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+.nautilus-list-view columnview > listview {
+    margin-left: -10px;
+    margin-right: -10px;
+}
+
+.nautilus-list-view columnview > listview > row {
+    margin-left: 10px;
+    margin-right: 10px;
+}
+
+.nautilus-list-view #NautilusViewCell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+}
+
+.nautilus-list-view columnview > listview > row:hover:not(:selected) {
+    background: none;
+}
+
+.nautilus-list-view columnview > listview > row:selected,
+.nautilus-list-view columnview > listview > row:selected:hover {
+    color: white;
+    background-color: #0a64dc;
+}
+
+.nautilus-list-view columnview > listview > row:selected:backdrop {
+    color: inherit;
+    background-color: alpha(currentColor, 0.15);
+}
+
+/* Icons: a grey square behind the picture's cell, the name in blue */
+.nautilus-grid-view gridview > child {
+    border-radius: 8px;
+}
+
+.nautilus-grid-view gridview > child:hover:not(:selected) {
+    background: none;
+}
+
+.nautilus-grid-view gridview > child:selected,
+.nautilus-grid-view gridview > child:selected:hover {
+    background-color: alpha(currentColor, 0.1);
+}
+
+.nautilus-grid-view gridview > child:selected .icon-ui-labels-box > label:first-child {
+    color: white;
+    background-color: #0a64dc;
+    border-radius: 4px;
+}
+
+.nautilus-grid-view gridview > child:selected:backdrop .icon-ui-labels-box > label:first-child {
+    color: inherit;
+    background-color: alpha(currentColor, 0.15);
+}
+
+/* Selecting with the pointer */
+.nautilus-list-view rubberband,
+.nautilus-grid-view rubberband {
+    border: 1px solid alpha(currentColor, 0.35);
+    border-radius: 0;
+    background-color: alpha(currentColor, 0.12);
+}
