@@ -438,6 +438,11 @@
       <summary>Shaking the mouse enlarges the pointer for a moment</summary>
     </key>
 
+    <key name="screenshot-thumbnail" type="b">
+      <default>true</default>
+      <summary>Show a new screenshot small in the corner instead of a notification</summary>
+    </key>
+
     <key name="mac-window-buttons" type="b">
       <default>false</default>
       <summary>Round, coloured window buttons on the left, as on a Mac</summary>

@@ -353,6 +353,24 @@
                 JSON.stringify([wmPreferences.get_string('button-layout'), styles.map(read)]));
         }
 
+        await step('Screenshot thumbnail');
+        let thumbnail = Main.extensionManager.lookup('fusion-panel@kushalshah0').stateObj._thumbnail;
+        let { Source, Notification } = await import('resource:///org/gnome/shell/ui/messageTray.js');
+        let thumbnails = 0;
+        thumbnail._show = () => thumbnails++; // no pictures in the user's own folder
+        let announce = async () => {
+            let source = new Source({ title: 'Screenshot', iconName: 'screenshot-recorded-symbolic' });
+            Main.messageTray.add(source);
+            source.addNotification(new Notification({ source, title: 'Test', isTransient: true }));
+            await sleep(300);
+            return Main.messageTray.getSources().includes(source);
+        };
+        await check('It takes the place of the notification', !await announce() && thumbnails === 1);
+        pm()._settings.set('screenshot-thumbnail', false);
+        await check('Turned off, the notification shows', await announce() && thumbnails === 1);
+        pm()._settings.set('screenshot-thumbnail', true);
+        delete thumbnail._show;
+
         await step('Volume pop-up');
         let osd = pm()._osd;
         Main.osdWindowManager.show(-1, new Gio.ThemedIcon({ name: 'audio-volume-high-symbolic' }), null, 0.5, 1);
