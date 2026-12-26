@@ -314,6 +314,11 @@
       <summary>Show a moon in the top bar while Do Not Disturb is on</summary>
     </key>
 
+    <key name="small-osd" type="b">
+      <default>true</default>
+      <summary>Show volume and brightness in a small pop-up low on the screen</summary>
+    </key>
+
     <key name="topbar-show-spotlight" type="b">
       <default>true</default>
       <summary>Show the Spotlight icon in the top bar</summary>

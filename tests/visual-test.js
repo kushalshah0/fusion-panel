@@ -309,6 +309,18 @@
         await check('And goes with it', await until(() => !moon.visible, 1500));
         banners.set_boolean('show-banners', hadBanners);
 
+        await step('Volume pop-up');
+        let osd = pm()._osd;
+        Main.osdWindowManager.show(-1, new Gio.ThemedIcon({ name: 'audio-volume-high-symbolic' }), null, 0.5, 1);
+        await sleep(400);
+        let osdBox = osd.actor;
+        await check('In the middle, clear of the dock', osdBox?.opacity === 255 &&
+            osdBox.x + osdBox.width / 2 === monitor.x + monitor.width / 2 &&
+            osdBox.y + osdBox.height < monitor.y + monitor.height - dock().height);
+        await check('Half full at 50%', osd._fill.width === 80);
+        await shot('volume');
+        await check('Nothing of it stays', await until(() => !osd.actor, 3000));
+
         await step('Gap below the dock');
         let gapBelow = () => {
             let [, y] = dock()._glass.actor.get_transformed_position();

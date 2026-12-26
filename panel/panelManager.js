@@ -17,6 +17,7 @@ import { TopBar } from './topBar.js';
 import { addStrut } from './strut.js';
 import { OverviewRoom } from './overviewRoom.js';
 import { AppSwipes } from './appSwipes.js';
+import { Osd } from './osd.js';
 import { MinimizeEffect } from './minimizeEffect.js';
 import { Spotlight } from './spotlight.js';
 import { currentTheme, trackTheme } from '../utils/theme.js';
@@ -394,6 +395,9 @@ export class PanelManager {
         this._showDesktop = new ShowDesktopCorner(this._desktopToggle);
         this.appSwipes = new AppSwipes(this._settings, this._shared.getAppButtons);
         this.appSwipes.enable();
+        this._osd = new Osd(this._settings,
+            index => this.docks.find(dock => dock.monitorIndex === index));
+        this._osd.enable();
         this._syncExtras();
 
         Main.wm.addKeybinding(AUTO_HIDE_SHORTCUT, this._settings.gsettings,
@@ -517,6 +521,8 @@ export class PanelManager {
         this._showDesktop = null;
         this.appSwipes?.disable();
         this.appSwipes = null;
+        this._osd?.disable();
+        this._osd = null;
         this._desktopToggle?.destroy();
         this._desktopToggle = null;
 

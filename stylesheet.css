@@ -1443,6 +1443,59 @@
     padding: 0;
 }
 
+/* ===== VOLUME AND BRIGHTNESS POP-UP ===== */
+.fusion-osd {
+    padding: 0 18px;
+    spacing: 13px;
+    background-color: rgba(44, 44, 48, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    border-radius: 99px;
+    box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.22);
+    color: #ffffff;
+}
+
+.fusion-osd.fusion-theme-light {
+    background-color: rgba(246, 246, 248, 0.82);
+    border-color: rgba(255, 255, 255, 0.9);
+    color: #1d1d1f;
+}
+
+.fusion-osd-icon {
+    icon-size: 22px;
+}
+
+.fusion-osd-label {
+    font-weight: bold;
+}
+
+.fusion-osd-track,
+.fusion-osd-fill {
+    height: 4px;
+    background-color: #ffffff;
+}
+
+.fusion-osd-track {
+    background-color: rgba(255, 255, 255, 0.24);
+}
+
+.fusion-osd-track.first,
+.fusion-osd-fill.first {
+    border-radius: 2px 0 0 2px;
+}
+
+.fusion-osd-track.last,
+.fusion-osd-fill.last {
+    border-radius: 0 2px 2px 0;
+}
+
+.fusion-osd.fusion-theme-light .fusion-osd-track {
+    background-color: rgba(0, 0, 0, 0.16);
+}
+
+.fusion-osd.fusion-theme-light .fusion-osd-fill {
+    background-color: #1d1d1f;
+}
+
 /* ===== SPOTLIGHT ===== */
 .fusion-spotlight {
     background-color: rgba(30, 30, 32, 0.97);

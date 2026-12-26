@@ -606,6 +606,8 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'Push the pointer into the bottom-right corner to hide all windows; again to bring them back'));
         desktopGroup.add(this._comboRow(settings, 'scroll-panel-action', 'Scroll on Panel or Dock', '',
             [['WINDOWS', 'Cycle windows'], ['WORKSPACE', 'Switch workspace'], ['VOLUME', 'Change volume'], ['NONE', 'Nothing']]));
+        desktopGroup.add(this._switchRow(settings, 'small-osd', 'Small Volume and Brightness Pop-up',
+            'A capsule low on the screen, as on a Mac, instead of GNOME\'s own'));
         desktopGroup.add(this._switchRow(settings, 'dynamic-opacity', 'Dynamic Opacity',
             'The panel or top bar gets more solid while a window is next to it'));
         desktopGroup.add(this._switchRow(settings, 'login-to-desktop', 'Log In to the Desktop',

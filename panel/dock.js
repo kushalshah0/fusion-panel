@@ -341,6 +341,20 @@ export class Dock {
         return this._restHeight();
     }
 
+    get isHidden() {
+        return this._autoHide.isHidden;
+    }
+
+    get monitorIndex() {
+        return this._monitorIndex;
+    }
+
+    // Calls back when it slides in; returns a function that ends that
+    onRevealed(callback) {
+        let id = this._zone.connect('notify::visible', zone => zone.visible && callback());
+        return () => this._zone?.disconnect(id);
+    }
+
     // Where the dock sits when shown, without magnification headroom
     _restRect() {
         let m = this._monitor;
