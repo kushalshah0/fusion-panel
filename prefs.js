@@ -561,7 +561,7 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'Turning this off brings your previous pointer back'));
         let rows = [
             this._comboRow(settings, 'pointer-theme', 'Theme', '', themes.map(t => [t.id, t.name])),
-            this._intRow(settings, 'pointer-size', 'Size', 'Size in pixels', 16, 96, 8),
+            this._intRow(settings, 'pointer-size', 'Size', 'Size in pixels, up to 64 for the Fusion pointers', 16, 96, 8),
             this._switchRow(settings, 'pointer-shake', 'Shake to Find',
                 'Shake the mouse to enlarge the pointer for a moment'),
         ];

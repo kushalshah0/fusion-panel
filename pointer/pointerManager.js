@@ -1,5 +1,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import { ALIASES } from './cursorAliases.js';
 import { ShakeToFind } from './shakeToFind.js';
 
 // Our own themes, linked into ~/.icons while in use: X11 apps don't look
@@ -7,7 +8,7 @@ import { ShakeToFind } from './shakeToFind.js';
 const OWN_THEMES = ['Fusion-White', 'Fusion-Black'];
 
 // Sizes they are drawn in (see build-cursors.py); X picks the nearest
-const OWN_SIZES = [24, 32, 48, 64, 96];
+const OWN_SIZES = [24, 32, 48, 64];
 
 /**
  * Applies the chosen cursor theme and size through GNOME's own settings, and
@@ -72,7 +73,7 @@ export class PointerManager {
         }
 
         let theme = this._settings.get('pointer-theme');
-        if (OWN_THEMES.includes(theme) && !this._link(theme))
+        if (OWN_THEMES.includes(theme) && !this._install(theme))
             return;
         this._interface.set_string('cursor-theme', theme);
         this._interface.set_int('cursor-size', this._settings.get('pointer-size'));
@@ -95,38 +96,77 @@ export class PointerManager {
             this._interface.set_int('cursor-size', size);
         this._settings.set('pointer-saved', '');
 
-        for (let name of OWN_THEMES) {
-            if (this._isOurLink(name))
-                this._linkFile(name).delete(null);
-        }
+        for (let name of OWN_THEMES)
+            this._uninstall(name);
     }
 
-    _linkFile(name) {
+    _folder(name) {
         return Gio.File.new_for_path(GLib.build_filenamev([GLib.get_home_dir(), '.icons', name]));
     }
 
-    _isOurLink(name) {
+    _isLinkTo(file, target) {
         try {
-            let info = this._linkFile(name).query_info('standard::symlink-target',
+            let info = file.query_info('standard::is-symlink,standard::symlink-target',
                 Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
-            return info.get_symlink_target() === this._cursors.get_child(name).get_path();
+            return info.get_is_symlink() && info.get_symlink_target() === target.get_path();
         } catch (e) {
             return false;
         }
     }
 
+    // A folder of links: every cursor under its own name and its aliases.
+    // Made anew when some are missing, as after an update with new cursors.
     // Never replaces something else with the same name
-    _link(name) {
-        if (this._isOurLink(name))
-            return true;
+    _install(name) {
         try {
-            let link = this._linkFile(name);
-            GLib.mkdir_with_parents(link.get_parent().get_path(), 0o755);
-            link.make_symbolic_link(this._cursors.get_child(name).get_path(), null);
+            let theme = this._cursors.get_child(name);
+            let folder = this._folder(name);
+            let links = folder.get_child('cursors');
+            let cursors = this._names(theme.get_child('cursors'));
+            let aliases = Object.entries(ALIASES);
+            if (this._isLinkTo(folder.get_child('index.theme'), theme.get_child('index.theme')) &&
+                links.query_exists(null) && this._names(links).length === cursors.length + aliases.length)
+                return true;
+
+            this._uninstall(name);
+            GLib.mkdir_with_parents(folder.get_parent().get_path(), 0o755);
+            folder.make_directory(null);
+            folder.get_child('index.theme').make_symbolic_link(theme.get_child('index.theme').get_path(), null);
+            links.make_directory(null);
+            for (let cursor of cursors)
+                links.get_child(cursor).make_symbolic_link(theme.resolve_relative_path(`cursors/${cursor}`).get_path(), null);
+            for (let [alias, cursor] of aliases)
+                links.get_child(alias).make_symbolic_link(cursor, null);
             return true;
         } catch (e) {
             console.warn(`[Fusion Panel] Could not install the ${name} pointer: ${e.message}`);
             return false;
         }
+    }
+
+    _uninstall(name) {
+        let theme = this._cursors.get_child(name);
+        let folder = this._folder(name);
+        // Up to 1.0.2 the whole folder was one link
+        if (this._isLinkTo(folder, theme)) {
+            folder.delete(null);
+            return;
+        }
+        let index = folder.get_child('index.theme');
+        if (!this._isLinkTo(index, theme.get_child('index.theme')))
+            return;
+        let links = folder.get_child('cursors');
+        if (links.query_exists(null)) {
+            for (let link of this._names(links))
+                links.get_child(link).delete(null);
+            links.delete(null);
+        }
+        index.delete(null);
+        folder.delete(null);
+    }
+
+    _names(dir) {
+        return [...dir.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null)]
+            .map(info => info.get_name());
     }
 }

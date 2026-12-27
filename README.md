@@ -255,7 +255,7 @@ The names below are for `gsettings` and `dconf`, under `/org/gnome/shell/extensi
 |---|---|---|
 | `pointer-enabled` | off | Use the pointer chosen here |
 | `pointer-theme` | Fusion-White | `Fusion-White`, `Fusion-Black` or an installed theme |
-| `pointer-size` | 24 | Size, 16 to 96 px |
+| `pointer-size` | 24 | Size, 16 to 96 px (the Fusion pointers go up to 64) |
 | `pointer-shake` | on | Shaking the mouse enlarges the pointer |
 
 ## Performance

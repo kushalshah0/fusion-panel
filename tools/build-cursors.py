@@ -2,14 +2,16 @@
 """Draws the Fusion cursor themes into cursors/ (needs pycairo and xcursorgen).
 
 Shapes live on a 24x24 grid. Alias names (hand2, sb_h_double_arrow, the old
-hash names, ...) are taken from the installed Yaru theme.
+hash names, ...) are taken from the installed Yaru theme and listed in
+pointer/cursorAliases.js: the extension store refuses links, and copies would
+be too big for it (5 MB unpacked).
 """
-import collections, hashlib, math, os, shutil, subprocess, tempfile
+import collections, hashlib, json, math, os, shutil, subprocess, tempfile
 import cairo
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cursors')
 YARU = '/usr/share/icons/Yaru/cursors'
-SIZES = [24, 32, 48, 64, 96]
+SIZES = [24, 32, 48, 64]
 # The big pointer grows through these (see pointer/big-pointer.py)
 SHAKE_SIZES = [*range(24, 40, 2), *range(40, 132, 4)]
 OUTLINE = 1.4
@@ -260,8 +262,6 @@ def build(name, colors, tmp):
                 config.append(f'{size} {int(hx * size / 24)} {int(hy * size / 24)} {png}{delay}')
         subprocess.run(['xcursorgen', '-p', tmp, '-', os.path.join(out, cursor)],
                        input='\n'.join(config) + '\n', text=True, check=True)
-    for alias, target in aliases().items():
-        os.symlink(target, os.path.join(out, alias))
     # Big arrow for "shake to find": growing on X11, one image for Wayland
     (hx, hy), painter = CURSORS['default']
     config = []
@@ -277,3 +277,6 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
         for name, colors in THEMES.items():
             build(name, colors, tmp)
+    with open(os.path.join(ROOT, '..', 'pointer', 'cursorAliases.js'), 'w') as f:
+        f.write('// Other names apps use for our cursors. Written by tools/build-cursors.py\n')
+        f.write(f'export const ALIASES = {json.dumps(dict(sorted(aliases().items())), indent=4)};\n')
