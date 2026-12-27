@@ -38,6 +38,6 @@ export function setGtkStyle(version, name, style) {
         if (!style && own.query_exists(null))
             own.delete(null);
     } catch (e) {
-        log(`[Fusion Panel] Could not change ${main.get_path()}: ${e.message}`);
+        console.warn(`[Fusion Panel] Could not change ${main.get_path()}: ${e.message}`);
     }
 }

@@ -125,7 +125,7 @@ export class PointerManager {
             link.make_symbolic_link(this._cursors.get_child(name).get_path(), null);
             return true;
         } catch (e) {
-            log(`[Fusion Panel] Could not install the ${name} pointer: ${e.message}`);
+            console.warn(`[Fusion Panel] Could not install the ${name} pointer: ${e.message}`);
             return false;
         }
     }

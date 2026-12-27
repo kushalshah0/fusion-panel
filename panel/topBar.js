@@ -114,7 +114,7 @@ export class TopBar {
         this._controlButton = this._iconButton('Control Centre', new Gio.FileIcon({
             file: this._shared.dir.resolve_relative_path('icons/fusion-control-center-symbolic.svg'),
         }), () => systemMenu.toggle());
-        this._spotlightButton = this._iconButton('Spotlight',
+        this._spotlightButton = this._iconButton('Search',
             new Gio.ThemedIcon({ name: 'system-search-symbolic' }), () => this._shared.openSpotlight());
         this._systemIndicators = new SystemIndicators(this._settings, {
             layout: 'DOCK',

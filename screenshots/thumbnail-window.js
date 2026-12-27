@@ -1,3 +1,4 @@
+#!/usr/bin/env -S gjs -m
 // The newest screenshot in a folder, small in a corner of the screen for a few seconds.
 // Started by screenshotThumbnail.js: thumbnail-window.js <folder> <right> <bottom>
 import cairo from 'cairo';

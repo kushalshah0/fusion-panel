@@ -36,7 +36,7 @@ const COLOURS = {
 // Apple's font isn't free; DejaVu Sans Mono is the sister of Menlo, the font Terminal
 // had before
 const LOOK = {
-    'visible-name': 'Mac',
+    'visible-name': 'Fusion',
     'use-theme-colors': false,
     'use-theme-transparency': false,
     'bold-color-same-as-fg': true,

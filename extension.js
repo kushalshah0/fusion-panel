@@ -9,6 +9,7 @@ import { LockScreen } from './lock/lockScreen.js';
 import { NetSpeed } from './panel/netSpeed.js';
 import { MacTerminal } from './terminal/macTerminal.js';
 import { SettingsManager } from './utils/settings.js';
+import { clearIconColors } from './utils/iconColor.js';
 import { initTheme, destroyTheme } from './utils/theme.js';
 import { keepWindowActive } from './utils/keepWindowActive.js';
 
@@ -21,8 +22,6 @@ const CONFLICTING = [
 
 export default class FusionPanelExtension extends Extension {
     enable() {
-        log('[Fusion Panel] Enabling...');
-
         try {
             this._settings = new SettingsManager(this.dir);
             initTheme(this._settings);
@@ -54,11 +53,8 @@ export default class FusionPanelExtension extends Extension {
             this._swipes = new TouchpadSwipes(this._settings, this.dir,
                 () => this._panelManager.appSwipes);
             this._swipes.enable();
-
-            log('[Fusion Panel] Enabled successfully!');
         } catch (e) {
-            log(`[Fusion Panel] Error enabling: ${e.message}`);
-            log(e.stack);
+            logError(e, '[Fusion Panel] Could not turn on');
         }
     }
 
@@ -86,12 +82,10 @@ export default class FusionPanelExtension extends Extension {
         let enabled = global.settings.get_strv('enabled-extensions');
         let active = CONFLICTING.filter(uuid => enabled.includes(uuid));
         if (active.length > 0)
-            log(`[Fusion Panel] Warning: also enabled ${active.join(', ')}; they will overlap with Fusion Panel`);
+            console.warn(`[Fusion Panel] Also enabled ${active.join(', ')}; they will overlap with Fusion Panel`);
     }
 
     disable() {
-        log('[Fusion Panel] Disabling...');
-
         try {
             this._restoreOverview();
             this._undoKeepActive?.();
@@ -117,13 +111,12 @@ export default class FusionPanelExtension extends Extension {
                 Main.panel._updatePanel();
 
             destroyTheme();
+            clearIconColors();
 
             this._settings?.destroy();
             this._settings = null;
-
-            log('[Fusion Panel] Disabled.');
         } catch (e) {
-            log(`[Fusion Panel] Error disabling: ${e.message}`);
+            logError(e, '[Fusion Panel] Could not turn off');
         }
     }
 }

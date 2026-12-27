@@ -13,7 +13,7 @@ const INTERNAL_KEYS = ['pointer-saved', 'window-buttons-saved', 'terminal-saved'
 // One-click looks; every other key keeps its current value
 const PRESETS = {
     macos: {
-        title: 'macOS Dock',
+        title: 'Dock',
         subtitle: 'Top bar and a floating, magnifying glass dock',
         values: {
             'layout-mode': 'DOCK', 'blur-enabled': true, 'blur-mode': 'LIVE',
@@ -400,7 +400,7 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         iconsGroup.add(this._switchRow(settings, 'topbar-show-sound', 'Sound'));
         iconsGroup.add(this._switchRow(settings, 'topbar-show-focus', 'Focus',
             'A moon, while Do Not Disturb is on'));
-        iconsGroup.add(this._switchRow(settings, 'topbar-show-spotlight', 'Spotlight',
+        iconsGroup.add(this._switchRow(settings, 'topbar-show-spotlight', 'Search',
             'The search shortcut works without it as well'));
         iconsGroup.add(this._switchRow(settings, 'topbar-show-other-icons', 'Other Icons',
             'Phone, night light, power mode and so on. Microphone, camera and screen sharing always show'));
@@ -593,11 +593,11 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         page.add(autoHideGroup);
 
         let searchGroup = new Adw.PreferencesGroup({
-            title: 'Spotlight',
+            title: 'Search',
             description: 'Search apps, files, settings and the web, and do sums. With more than one keyboard layout, Super+Space keeps switching layouts: pick another shortcut then',
         });
         searchGroup.add(this._shortcutRow(settings, 'spotlight-shortcut',
-            'Open Spotlight (shortcut, empty = none)'));
+            'Open Search (shortcut, empty = none)'));
         page.add(searchGroup);
 
         this._addTouchpadGroup(page, settings);
@@ -609,13 +609,13 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
             'Download and upload among the status icons'));
         desktopGroup.add(this._comboRow(settings, 'scroll-panel-action', 'Scroll on Panel or Dock', '',
             [['WINDOWS', 'Cycle windows'], ['WORKSPACE', 'Switch workspace'], ['VOLUME', 'Change volume'], ['NONE', 'Nothing']]));
-        desktopGroup.add(this._switchRow(settings, 'mac-window-buttons', 'Mac Window Buttons',
+        desktopGroup.add(this._switchRow(settings, 'mac-window-buttons', 'Coloured Window Buttons',
             'Red, yellow and green on the left. The desktop restarts for a moment; reopen your apps to see it in all of them'));
-        desktopGroup.add(this._switchRow(settings, 'mac-terminal', 'Mac Terminal',
-            'Colours, font and title bar of Apple\'s Terminal, light or dark with the system. Close all terminals once for the title bar'));
+        desktopGroup.add(this._switchRow(settings, 'mac-terminal', 'Terminal Theme',
+            'New colours, font and title bar, light or dark with the system. Close all terminals once for the title bar'));
         desktopGroup.add(this._switchRow(settings, 'small-osd', 'Small Volume and Brightness Pop-up',
-            'A capsule low on the screen, as on a Mac, instead of GNOME\'s own'));
-        desktopGroup.add(this._switchRow(settings, 'mac-lock-screen', 'Mac Lock Screen',
+            'A capsule low on the screen instead of GNOME\'s own'));
+        desktopGroup.add(this._switchRow(settings, 'mac-lock-screen', 'Large Clock on the Lock Screen',
             'A large clock at the top and you at the bottom, on the clear wallpaper'));
         desktopGroup.add(this._switchRow(settings, 'screenshot-thumbnail', 'Screenshot Thumbnail',
             'A new screenshot shows in the corner for a moment: click to open it, drag it into any app'));
@@ -693,7 +693,7 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
 
         let rows = [
             ['Developer', 'Kushal Shah', 'avatar-default-symbolic'],
-            ['Version', `${this.metadata.version ?? ''}`, 'dialog-information-symbolic'],
+            ['Version', `${this.metadata.version ?? 'From GitHub'}`, 'dialog-information-symbolic'],
             ['License', 'GPL v3', 'text-x-generic-symbolic'],
         ];
         for (let [title, subtitle, icon] of rows) {

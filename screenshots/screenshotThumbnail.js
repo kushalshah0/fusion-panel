@@ -49,7 +49,7 @@ export class ScreenshotThumbnail {
             this._process = launcher.spawnv(['gjs', '-m', this._script, folder,
                 `${area.x + area.width}`, `${area.y + area.height}`]);
         } catch (e) {
-            log(`[Fusion Panel] No screenshot thumbnail: ${e.message}`);
+            console.warn(`[Fusion Panel] No screenshot thumbnail: ${e.message}`);
         }
     }
 

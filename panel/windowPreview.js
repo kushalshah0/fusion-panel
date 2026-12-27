@@ -207,8 +207,11 @@ export class WindowPreviewManager {
         });
 
         // Position once the popup has a size
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-            if (!this._previewPopup) return GLib.SOURCE_REMOVE;
+        this._cancelPlacing();
+        this._placeId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._placeId = 0;
+            if (!this._previewPopup)
+                return GLib.SOURCE_REMOVE;
             this._position(sourceActor);
             this._watchPointer();
             this._animator?.animatePreviewShow(this._previewPopup, this._isTop());
@@ -216,6 +219,12 @@ export class WindowPreviewManager {
                 this._previewPopup.opacity = 255;
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    _cancelPlacing() {
+        if (this._placeId)
+            GLib.source_remove(this._placeId);
+        this._placeId = 0;
     }
 
     _isTop() {
@@ -396,6 +405,7 @@ export class WindowPreviewManager {
 
     destroy() {
         this._cancelShowTimer();
+        this._cancelPlacing();
         this._destroyPopup();
         this._settings = null;
         this._animator = null;

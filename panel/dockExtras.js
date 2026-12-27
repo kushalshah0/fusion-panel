@@ -142,6 +142,7 @@ export function createTrashItem(dock) {
         let app = source?._app;
         return app && AppFavorites.getAppFavorites().isFavorite(app.get_id()) ? app : null;
     };
+    let laterId = 0;
     item._delegate = {
         handleDragOver: source => {
             if (!favoriteOf(source))
@@ -156,7 +157,8 @@ export function createTrashItem(dock) {
                 return false;
 
             // After the drag finishes with the source icon
-            global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            laterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+                laterId = 0;
                 AppFavorites.getAppFavorites().removeFavorite(app.get_id());
                 return GLib.SOURCE_REMOVE;
             });
@@ -174,6 +176,8 @@ export function createTrashItem(dock) {
 
     item.connect('destroy', () => {
         DND.removeDragMonitor(dragMonitor);
+        if (laterId)
+            global.compositor.get_laters().remove(laterId);
         cancellable.cancel();
         debouncer.destroy();
         monitor?.cancel();

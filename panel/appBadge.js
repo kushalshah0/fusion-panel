@@ -27,7 +27,7 @@ export class BadgeManager {
                 this._onUnityUpdate.bind(this)
             );
         } catch (e) {
-            log(`[Fusion Panel] Badge DBus setup failed: ${e.message}`);
+            console.warn(`[Fusion Panel] Badge DBus setup failed: ${e.message}`);
         }
 
     }

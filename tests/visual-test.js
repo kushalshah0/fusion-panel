@@ -103,6 +103,9 @@
     try {
         // ---------- Layout ----------
         S.set_boolean('touchpad-swipes', false); // the real touchpad must not join in
+        // Open since the start; on a busy computer it would stay
+        Main.overview.hide();
+        await until(() => !Main.overview.visible);
         await step('Switching to Dock layout');
         global.settings.set_strv('favorite-apps', [NAUTILUS, CALC]);
         S.set_string('layout-mode', 'DOCK');
@@ -110,9 +113,11 @@
         S.set_boolean('show-desktop-hot-corner', true);
         // Settings rebuild the dock on idle: wait for the new one to be laid out
         await sleep(500);
-        await until(() => dock()?._box.mapped &&
-            Number.isFinite(dock()._box.get_transformed_position()[0]));
+        let laidOut = () => dock()?._box.mapped &&
+            Number.isFinite(dock()._box.get_transformed_position()[0]);
+        await until(laidOut);
         await sleep(1200);
+        await until(laidOut); // a late rebuild on a busy computer
         let [bx] = dock()._box.get_transformed_position(), [bw, bh] = dock()._box.get_transformed_size();
         await check('Dock is floating and centered',
             bw < monitor.width * 0.8 && Math.abs(bx + bw / 2 - monitor.width / 2) < 3,
@@ -598,7 +603,7 @@
         await check('Super+Space opens Spotlight', await until(() => spotlight().isOpen, 2000));
         for (let c of 'calc')
             await key(Clutter.unicode_to_keysym(c.codePointAt(0)));
-        await check('It finds an app', await until(() => found('Calculator'), 3000));
+        await check('It finds an app', await until(() => found('Calculator'), 10000));
         await shot('spotlight');
         await key(Clutter.KEY_Escape);
         spotlight()._entry.text = '12*7';

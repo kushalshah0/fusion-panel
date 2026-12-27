@@ -1,14 +1,14 @@
 # Fusion Panel
 
-A Mac-style desktop for GNOME Shell in one extension: a top bar and a magnifying dock, or a single taskbar if you prefer that, with a Control Centre, Spotlight, notification centre, gestures and more.
+A Mac-style desktop for GNOME Shell in one extension: a top bar and a magnifying dock, or a single taskbar if you prefer that, with a Control Centre, search, notification centre, gestures and more.
 
 Everything can be turned off, and turning the extension off brings back GNOME's own look.
 
 ![The dock with an icon growing under the pointer, and the top bar](docs/dock.png)
 
-| Control Centre | Spotlight |
+| Control Centre | Search |
 |---|---|
-| ![The Control Centre open from the top bar](docs/control-centre.png) | ![Spotlight searching for "calc"](docs/spotlight.png) |
+| ![The Control Centre open from the top bar](docs/control-centre.png) | ![Searching for "calc"](docs/spotlight.png) |
 
 The desktop panel, in its dash-to-panel look:
 
@@ -27,7 +27,7 @@ The desktop panel, in its dash-to-panel look:
 - **Dock** (default): a thin glass top bar and a floating dock.
 - **Desktop panel**: one taskbar with a start button, apps on the left or centred, tray, two-line clock and show desktop button. It has two looks: Fusion glass, or one that matches dash-to-panel.
 
-Right-click an empty spot on any bar to switch layouts, turn on auto-hide or open the settings. Four presets set everything at once: macOS Dock, Floating Panel, Desktop Panel and Centred Taskbar.
+Right-click an empty spot on any bar to switch layouts, turn on auto-hide or open the settings. Four presets set everything at once: Dock, Floating Panel, Desktop Panel and Centred Taskbar.
 
 ### Dock and app icons
 
@@ -60,11 +60,11 @@ Right-click an empty spot on any bar to switch layouts, turn on auto-hide or ope
 
 The Control Centre and notification centre belong to the dock layout. The desktop panel uses GNOME's own menus.
 
-### Spotlight
+### Search
 
 Super+Space, or the magnifier in the top bar, searches apps, files, settings, power actions and the web, and does sums. It asks the search providers that are turned on in GNOME's search settings.
 
-If you use more than one keyboard layout, Super+Space keeps switching layouts. Pick another shortcut in Behavior → Spotlight.
+If you use more than one keyboard layout, Super+Space keeps switching layouts. Pick another shortcut in Behavior → Search.
 
 ### Three-finger swipes
 
@@ -163,7 +163,7 @@ The names below are for `gsettings` and `dconf`, under `/org/gnome/shell/extensi
 | `topbar-show-battery` | on | Battery |
 | `topbar-show-sound` | on | Sound |
 | `topbar-show-focus` | on | A moon while Do Not Disturb is on |
-| `topbar-show-spotlight` | on | Spotlight |
+| `topbar-show-spotlight` | on | Search |
 | `topbar-show-other-icons` | on | All other status icons |
 
 ### Desktop panel
@@ -229,7 +229,7 @@ The names below are for `gsettings` and `dconf`, under `/org/gnome/shell/extensi
 | `auto-hide-delay` | 1000 | Wait before hiding, in ms |
 | `toggle-auto-hide-shortcut` | Super+I | Turns auto-hide on or off |
 | `show-panel-on-overview` | on | Keep the bars in the overview |
-| `spotlight-shortcut` | Super+Space | Opens Spotlight |
+| `spotlight-shortcut` | Super+Space | Opens the search |
 | `scroll-panel-action` | WINDOWS | Scrolling on the bars: `WINDOWS`, `WORKSPACE`, `VOLUME` or `NONE` |
 | `touchpad-swipes` | on | Three-finger swipes on touchpads without their own |
 | `swipe-sideways` | APPS | Swiping left or right: next app (`APPS`) or workspace (`WORKSPACES`) |
@@ -245,9 +245,9 @@ The names below are for `gsettings` and `dconf`, under `/org/gnome/shell/extensi
 | `show-net-speed` | off | Internet speed among the status icons |
 | `small-osd` | on | Small volume and brightness pop-up |
 | `screenshot-thumbnail` | on | New screenshots show in the corner |
-| `mac-lock-screen` | on | Mac lock screen |
-| `mac-window-buttons` | off | Mac window buttons |
-| `mac-terminal` | off | Mac look for GNOME Terminal |
+| `mac-lock-screen` | on | Large clock on the lock screen |
+| `mac-window-buttons` | off | Coloured window buttons |
+| `mac-terminal` | off | Theme for GNOME Terminal |
 
 ### Mouse pointer
 

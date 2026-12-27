@@ -6,7 +6,8 @@ usage: big-pointer.py CURSOR_FILE REST_SIZE
 Every line on stdin starts one shake: the pointer grows, follows the shaking
 and goes back to normal when it stops. The graphics card draws the pointer,
 so unlike anything GNOME Shell could draw it never trails behind the mouse.
-Ends when stdin closes. Without a shake it only waits, using no CPU.
+Python because it needs Xlib itself (to change the pointer of a running grab),
+which GJS cannot call. Ends when stdin closes. Without a shake it only waits, using no CPU.
 """
 import ctypes as C
 import math

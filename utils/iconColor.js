@@ -18,6 +18,10 @@ export function iconColor(app) {
     return _cache.get(id);
 }
 
+export function clearIconColors() {
+    _cache.clear();
+}
+
 // The same colour dash-to-panel picks: the average, with vivid pixels counting
 // more, at a fixed brightness and saturation (grey icons stay near white)
 function extract(pixbuf) {

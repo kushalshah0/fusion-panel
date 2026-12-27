@@ -90,7 +90,7 @@ export class Spotlight {
         });
         this._entry = new St.Entry({
             style_class: 'fusion-spotlight-entry',
-            hint_text: 'Spotlight Search',
+            hint_text: 'Search',
             can_focus: true,
             x_expand: true,
             primary_icon: new St.Icon({ icon_name: 'system-search-symbolic', icon_size: 20 }),
@@ -214,7 +214,7 @@ export class Spotlight {
             if (ids.length && !cancellable.is_cancelled())
                 results = await provider.getResultMetas(ids, cancellable);
         } catch (e) {
-            console.debug(`[Fusion Panel] Spotlight: ${title}: ${e}`);
+            console.debug(`[Fusion Panel] Search: ${title}: ${e}`);
         }
         if (cancellable.is_cancelled())
             return;

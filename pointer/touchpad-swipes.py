@@ -6,6 +6,8 @@ Touchpads that tell how many fingers there are, but not where each one is
 Three fingers mostly move together, so the one position such a touchpad does
 tell is enough for a swipe.
 
+Python because it needs ioctl and raw input events, which GJS has no way to read.
+
 Prints one line per step: "begin", "move DX DY" and "end", in the units GNOME
 expects. With --check it only tells whether there is such a touchpad: "ok",
 "denied" (no permission to read it) or "none".

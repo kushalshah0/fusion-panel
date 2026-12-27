@@ -1,11 +1,8 @@
 {
     "uuid": "fusion-panel@kushalshah0",
     "name": "Fusion Panel",
-    "description": "A top bar and a magnifying dock, or a single taskbar, with a Control Centre, notification centre, Spotlight search, three-finger swipes and live blur.",
+    "description": "A top bar and a magnifying dock, or a single taskbar, with a control centre, notification centre, search, three-finger swipes and live blur.\n\nPicking a search result that offers text to copy, such as a sum, puts it on the clipboard. Nothing is ever read from the clipboard.",
     "shell-version": ["45", "46", "47"],
-    "version": 1,
     "settings-schema": "org.gnome.shell.extensions.fusion-panel",
-    "url": "https://github.com/kushalshah0/fusion-panel",
-    "author": "Kushal Shah",
-    "copyright": "2026 Kushal Shah"
+    "url": "https://github.com/kushalshah0/fusion-panel"
 }
