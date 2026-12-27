@@ -88,8 +88,6 @@ export class SystemIndicators {
             this._wallClock.disconnect(this._wallClockId);
             this._wallClockId = 0;
         }
-        // It keeps its timer until disposed, not just unreferenced (GNOME Shell does the same)
-        this._wallClock?.run_dispose();
         this._wallClock = null;
 
         this._stackedClock?.destroy();

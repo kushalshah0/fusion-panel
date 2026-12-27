@@ -343,6 +343,7 @@ class PanelInstance {
             this._panel = null;
         }
 
+        // This is the bar itself: destroys it with everything on it
         this._glass?.destroy();
         this._glass = null;
     }

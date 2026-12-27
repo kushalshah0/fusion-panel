@@ -123,7 +123,10 @@ export default class FusionPanelPreferences extends ExtensionPreferences {
         let redraw = () => preview.queue_draw();
         previewKeys.forEach(key => this._follow(settings, key, preview, redraw));
         let ifaceId = this._interface.connect('changed::color-scheme', redraw);
-        preview.connect('destroy', () => this._interface.disconnect(ifaceId));
+        preview.connect('destroy', () => {
+            this._interface.disconnect(ifaceId);
+            this._interface = null;
+        });
 
         // --- Presets ---
         let presetGroup = new Adw.PreferencesGroup({

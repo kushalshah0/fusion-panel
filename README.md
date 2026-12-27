@@ -287,7 +287,7 @@ journalctl -f -o cat /usr/bin/gnome-shell | grep "Fusion Panel"
 To make the zip for a release, without the tests, tools and pictures:
 
 ```bash
-git archive --format=zip -o fusion-panel@kushalshah0.zip HEAD
+tools/build-zip.sh
 ```
 
 ### Tests
@@ -354,7 +354,7 @@ fusion-panel@kushalshah0/
 │   ├── touchpad-swipes.py        # Reads such a touchpad
 │   └── cursorThemes.js           # Finds and reads cursor themes (settings page)
 ├── cursors/                      # Fusion pointers, built by tools/build-cursors.py
-├── tools/                        # Builds the pointers
+├── tools/                        # Builds the pointers and the release zip
 ├── docs/                          # Pictures for this page
 ├── tests/                        # Automated test on a separate desktop
 ├── blur/

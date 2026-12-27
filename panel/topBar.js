@@ -305,6 +305,7 @@ export class TopBar {
             this.actor = null;
         }
 
+        // This is the bar itself: destroys it with everything on it
         this._glass?.destroy();
         this._glass = null;
     }

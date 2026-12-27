@@ -448,10 +448,9 @@
             let read = meter._read;
             meter._last = { cards: card(1e6, 1e6), time: 0 };
             meter._read = () => ({ cards: card(2e6, 1.02e6).set('b', [9e9, 9e9]), time: 5e5 });
-            meter._update();
+            await meter._update();
             meter._read = read;
             await check('The right speeds', meter._label.text === '↓ 2.0 MB/s  ↑ 40 KB/s', meter._label.text);
-            meter._last = meter._read();
             pm()._settings.set('show-net-speed', false);
             await sleep(300);
             await check('Gone when turned off', !Main.panel.statusArea['fusion-net-speed'] && !meter._timeoutId);
